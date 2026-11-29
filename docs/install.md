@@ -20,9 +20,12 @@ Run the commands below from that checkout's root.
 5. For a modified server, set `SOURCE_URL` to the corresponding source for the deployed build.
    The server advertises it on the About page. The default points to the upstream repository.
 
+Every command in this guide passes `--env-file .env`. Without it, Compose looks for `.env` next to
+the Compose file in `docker/` and stops with "POSTGRES_PASSWORD is missing a value".
+
 ```sh
-docker compose -f docker/compose.yml pull
-docker compose -f docker/compose.yml up -d --no-build --wait
+docker compose --env-file .env -f docker/compose.yml pull
+docker compose --env-file .env -f docker/compose.yml up -d --no-build --wait
 ```
 
 The app applies database migrations and loads the catalog before it accepts requests. Open
@@ -40,9 +43,9 @@ take a consistent logical backup while the app is running.
 ```sh
 umask 077
 backup="brew-bruvs-$(date +%F-%H%M%S).dump"
-docker compose -f docker/compose.yml exec -T postgres \
+docker compose --env-file .env -f docker/compose.yml exec -T postgres \
   pg_dump -U brew -d brew --format=custom > "$backup" &&
-docker compose -f docker/compose.yml exec -T postgres pg_restore --list < "$backup"
+docker compose --env-file .env -f docker/compose.yml exec -T postgres pg_restore --list < "$backup"
 ```
 
 Keep the archive only after both commands succeed. Record the app and PostgreSQL versions with the
@@ -55,12 +58,12 @@ below with the original stack's app stopped so the restored app can bind the sam
 original volume for recovery.
 
 ```sh
-docker compose -f docker/compose.yml stop app
-docker compose -p brew-bruvs-restored -f docker/compose.yml up -d --wait postgres
-docker compose -p brew-bruvs-restored -f docker/compose.yml exec -T postgres \
+docker compose --env-file .env -f docker/compose.yml stop app
+docker compose -p brew-bruvs-restored --env-file .env -f docker/compose.yml up -d --wait postgres
+docker compose -p brew-bruvs-restored --env-file .env -f docker/compose.yml exec -T postgres \
   pg_restore -U brew -d brew --exit-on-error --single-transaction --no-owner --no-privileges \
   < "$backup"
-docker compose -p brew-bruvs-restored -f docker/compose.yml up -d --no-build --wait
+docker compose -p brew-bruvs-restored --env-file .env -f docker/compose.yml up -d --no-build --wait
 ```
 
 The project name `brew-bruvs-restored` must be unused so Compose creates a fresh volume. After
@@ -77,8 +80,8 @@ you intend to keep.
 4. Pull and replace the app.
 
 ```sh
-docker compose -f docker/compose.yml pull app
-docker compose -f docker/compose.yml up -d --no-build --wait app
+docker compose --env-file .env -f docker/compose.yml pull app
+docker compose --env-file .env -f docker/compose.yml up -d --no-build --wait app
 ```
 
 Check that sign-in, recipes and batches work. If a schema migration has run, recover by restoring
