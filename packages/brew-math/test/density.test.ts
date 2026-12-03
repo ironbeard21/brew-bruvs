@@ -51,6 +51,26 @@ describe("density errors", () => {
   }
 });
 
+describe("density overflow and signed zero", () => {
+  const cases: [string, () => CalcResult<number>][] = [
+    ["SI massToVolume overflow", () => massToVolume(Number.MAX_VALUE, 0.01)],
+    ["SI volumeToMass overflow", () => volumeToMass(Number.MAX_VALUE, 3)],
+    ["SI-step overflow, weightToVolume", () => weightToVolume(1e307, "kg", "l", 0.01)],
+    ["output-unit overflow, weightToVolume", () => weightToVolume(1e305, "kg", "tsp", 0.01)],
+    ["output-unit overflow, volumeToWeight", () => volumeToWeight(1e303, "l", "mg", 3)],
+    ["input-unit overflow, volumeToWeight", () => volumeToWeight(Number.MAX_VALUE, "bbl", "g", 1)],
+    ["negative subnormal, weightToVolume", () => weightToVolume(-5e-324, "g", "ml", 1)],
+    ["negative subnormal, volumeToWeight", () => volumeToWeight(-5e-324, "ml", "g", 1)],
+  ];
+  for (const [name, run] of cases) {
+    it(`rejects ${name}`, () => {
+      const r = run();
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error.code).toBe("out_of_range");
+    });
+  }
+});
+
 describe("density round trips", () => {
   const value = (r: CalcResult<number>) => (r.ok ? r.value : Number.NaN);
   for (const density of [0.01, 0.342, SUGAR, 1.418, 3]) {

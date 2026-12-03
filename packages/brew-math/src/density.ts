@@ -16,34 +16,46 @@ function checkDensity(densityKgPerL: number | null | undefined): CalcResult<numb
   return err ? fail(err) : null;
 }
 
+/** The density, then the amount as the caller gave it (before any unit conversion). */
+function checkInputs(
+  name: string,
+  amount: number,
+  densityKgPerL: number | null | undefined,
+): CalcResult<number> | null {
+  const bad = checkDensity(densityKgPerL);
+  if (bad) return bad;
+  const err = outside(name, amount, 0, Number.MAX_VALUE);
+  return err ? fail(err) : null;
+}
+
+/** Rejects results that overflow to Infinity. */
+const finite = (value: number): CalcResult<number> =>
+  Number.isFinite(value) ? ok(value) : fail("The result is too large");
+
 /**
  * Volume (L) of a mass (kg) at a bulk density (kg/L): V = m / ρ. Mass ≥ 0; density
- * 0.01–3 kg/L. A missing (null) density is an error, never a guess.
+ * 0.01–3 kg/L; a result too large for a number is an error. A missing (null) density is
+ * an error, never a guess.
  */
 export function massToVolume(
   massKg: number,
   densityKgPerL: number | null | undefined,
 ): CalcResult<number> {
-  const bad = checkDensity(densityKgPerL);
-  if (bad) return bad;
-  const err = outside("Mass", massKg, 0, Number.MAX_VALUE);
-  if (err) return fail(err);
-  return ok(massKg / (densityKgPerL as number));
+  return checkInputs("Mass", massKg, densityKgPerL) ?? finite(massKg / (densityKgPerL as number));
 }
 
 /**
  * Mass (kg) of a volume (L) at a bulk density (kg/L): m = ρ · V. Volume ≥ 0; density
- * 0.01–3 kg/L. A missing (null) density is an error, never a guess.
+ * 0.01–3 kg/L; a result too large for a number is an error. A missing (null) density is
+ * an error, never a guess.
  */
 export function volumeToMass(
   volumeL: number,
   densityKgPerL: number | null | undefined,
 ): CalcResult<number> {
-  const bad = checkDensity(densityKgPerL);
-  if (bad) return bad;
-  const err = outside("Volume", volumeL, 0, Number.MAX_VALUE);
-  if (err) return fail(err);
-  return ok(volumeL * (densityKgPerL as number));
+  return (
+    checkInputs("Volume", volumeL, densityKgPerL) ?? finite(volumeL * (densityKgPerL as number))
+  );
 }
 
 /**
@@ -57,8 +69,10 @@ export function weightToVolume(
   to: VolumeUnit,
   densityKgPerL: number | null | undefined,
 ): CalcResult<number> {
+  const bad = checkInputs("Mass", amount, densityKgPerL);
+  if (bad) return bad;
   const liters = massToVolume(massToKg(amount, from), densityKgPerL);
-  return liters.ok ? ok(liters.value / volumeToLiters(1, to)) : liters;
+  return liters.ok ? finite(liters.value / volumeToLiters(1, to)) : liters;
 }
 
 /**
@@ -71,6 +85,8 @@ export function volumeToWeight(
   to: MassUnit,
   densityKgPerL: number | null | undefined,
 ): CalcResult<number> {
+  const bad = checkInputs("Volume", amount, densityKgPerL);
+  if (bad) return bad;
   const kg = volumeToMass(volumeToLiters(amount, from), densityKgPerL);
-  return kg.ok ? ok(kg.value / massToKg(1, to)) : kg;
+  return kg.ok ? finite(kg.value / massToKg(1, to)) : kg;
 }
