@@ -418,6 +418,59 @@ recipe = {
     ],
 }
 write("recipe", recipe)
+# ---------------------------------------------------------------- density (weight <-> volume)
+# Densities are each source's own ratio, unrounded (docs/research/ingredient-densities.md,
+# "brew-math" proposal), so a fixture reproduces the source's measurement exactly.
+CUP = GAL / 16; TBSP = GAL / 256; TSP = GAL / 768; FLOZ = GAL / 128; OZ = 0.028349523125
+SUGAR = 0.200 / CUP                    # granulated sugar, FDC 169655: 200 g per cup
+HONEY = 11.84 * LB / GAL               # honey, USDA ERS AH-697: 11.84 lb per US gallon
+AJC = 0.211 / (6 * FLOZ)               # apple juice concentrate, FDC 173934: 211 g per 6 fl oz
+TARTAR = 0.003 / TSP                   # cream of tartar, FDC 175041: 3 g per tsp
+OATS = 0.081 / CUP                     # flaked oats, lowest usable density: 81 g per cup
+CORN_SYRUP = 0.341 / CUP               # light corn syrup, highest usable density: 341 g per cup
+FDC = "USDA FoodData Central (CC0)"
+density = {
+    "volumeToMass": [
+        case([CUP, SUGAR], 0.2, 1e-9, f"{FDC} SR Legacy 169655 granulated sugar: 1 cup = 200 g"),
+        case([GAL, HONEY], 11.84 * LB, 1e-9, "USDA ERS Agricultural Handbook 697 honey: 11.84 lb per US gallon = 5.370533661 kg"),
+        case([6 * FLOZ, AJC], 0.211, 1e-9, f"{FDC} SR Legacy 173934 apple juice concentrate: 6 fl oz = 211 g"),
+        case([TSP, TARTAR], 0.003, 1e-9, f"{FDC} SR Legacy 175041 cream of tartar: 1 tsp = 3 g"),
+        case([0.001, SUGAR], 0.001 * SUGAR, 1e-9, "edge: 1 mL of granulated sugar, m = rho * V"),
+        case([CUP, OATS], 0.081, 1e-9, f"{FDC} flaked oats, lowest usable density: 1 cup = 81 g"),
+        case([CUP, CORN_SYRUP], 0.341, 1e-9, f"{FDC} light corn syrup, highest usable density: 1 cup = 341 g"),
+        case([0, HONEY], 0, 0, "definition: no volume, no mass"),
+    ],
+    "massToVolume": [
+        case([0.2, SUGAR], CUP, 1e-9, f"{FDC} SR Legacy 169655 granulated sugar: 200 g = 1 cup"),
+        case([11.84 * LB, HONEY], GAL, 1e-9, "USDA ERS Agricultural Handbook 697 honey: 11.84 lb = 1 US gallon"),
+        case([0.211, AJC], 6 * FLOZ, 1e-9, f"{FDC} SR Legacy 173934 apple juice concentrate: 211 g = 6 fl oz"),
+        case([0.003, TARTAR], TSP, 1e-9, f"{FDC} SR Legacy 175041 cream of tartar: 3 g = 1 tsp"),
+        case([0.081, OATS], CUP, 1e-9, f"{FDC} flaked oats, lowest usable density: 81 g = 1 cup"),
+        case([0.341, CORN_SYRUP], CUP, 1e-9, f"{FDC} light corn syrup, highest usable density: 341 g = 1 cup"),
+        case([0.001, HONEY], 0.001 / HONEY, 1e-12, "edge: 1 g of honey, V = m / rho"),
+        case([0, SUGAR], 0, 0, "definition: no mass, no volume"),
+    ],
+    "volumeToWeight": [
+        case([1, "cup", "g", SUGAR], 200, 1e-9, f"{FDC} SR Legacy 169655 granulated sugar: 1 cup = 200 g"),
+        case([1, "gal", "lb", HONEY], 11.84, 1e-9, "USDA ERS Agricultural Handbook 697 honey: 11.84 lb per US gallon"),
+        case([6, "floz", "g", AJC], 211, 1e-9, f"{FDC} SR Legacy 173934 apple juice concentrate: 6 fl oz = 211 g"),
+        case([1, "tsp", "g", TARTAR], 3, 1e-9, f"{FDC} SR Legacy 175041 cream of tartar: 1 tsp = 3 g"),
+        case([2, "tbsp", "oz", SUGAR], 2 * TBSP * SUGAR / OZ, 1e-9, "unit definitions: 2 tbsp of sugar in avoirdupois oz"),
+        case([500, "ml", "kg", HONEY], 0.5 * HONEY, 1e-9, "unit definitions: 500 mL of honey in kg"),
+        case([1, "l", "lb", CORN_SYRUP], CORN_SYRUP / LB, 1e-9, "unit definitions: 1 L of light corn syrup in lb"),
+    ],
+    "weightToVolume": [
+        case([200, "g", "cup", SUGAR], 1, 1e-9, f"{FDC} SR Legacy 169655 granulated sugar: 200 g = 1 cup"),
+        case([11.84, "lb", "gal", HONEY], 1, 1e-9, "USDA ERS Agricultural Handbook 697 honey: 11.84 lb = 1 US gallon"),
+        case([211, "g", "floz", AJC], 6, 1e-9, f"{FDC} SR Legacy 173934 apple juice concentrate: 211 g = 6 fl oz"),
+        case([3, "g", "tsp", TARTAR], 1, 1e-9, f"{FDC} SR Legacy 175041 cream of tartar: 3 g = 1 tsp"),
+        case([3, "g", "tbsp", TARTAR], 1 / 3, 1e-9, "unit definitions: 1 tsp is 1/3 tbsp"),
+        case([12, "oz", "cup", HONEY], 12 * OZ / HONEY / CUP, 1e-9, "unit definitions: 12 oz of honey in US cups"),
+        case([1, "kg", "l", OATS], 1 / OATS, 1e-9, "unit definitions: 1 kg of flaked oats in L"),
+        case([1, "kg", "ml", HONEY], 1000 / HONEY, 1e-9, "unit definitions: 1 kg of honey in mL"),
+    ],
+}
+write("density", density)
 for f in sorted(x for x in os.listdir(OUT) if x.endswith(".json")):
     d = json.load(open(f"{OUT}/{f}"))
     print(f, {k: len(v) for k, v in d.items()})
