@@ -58,7 +58,7 @@ Lead Claude · Review Codex · Depends: R11-02, R11-03 · Contract change
 - [ ] `labels`: owner, batch or recipe, beverage, template, size, fields, image ids; shareable like other objects
 - [ ] `uploads`: owner, content type, size, checksum, storage key
 - [ ] Backups:
-  - `backup_keys`: user, public key, passphrase-protected private key, key id, created and retired at
+  - `backup_keys`: user, public key, key id, created and retired at; the user's passphrase bundle (optional)
   - `backup_acknowledgements`: user, text version, at
   - `cloud_connections`: user, provider, encrypted token, data-key id, last used
   - `backup_runs`: user, target, state, size, at
@@ -75,7 +75,7 @@ Lead Claude · Review Codex · Approve: maintainer
   - an X25519 key pair per user; the server stores only the public key
   - the private key is protected by the user's passphrase and given to the user as a recovery key
   - backups can be decrypted outside the app with the `age` tool
-- [ ] Cloud tokens: AES-256-GCM under a per-user data key, which is wrapped by a server master keyring from environment variables (`BACKUP_KEYS=v2:…,v1:…`)
+- [ ] Cloud tokens: AES-256-GCM under a per-user data key, which is wrapped by a server master keyring from environment variables (`SERVER_SECRET_KEYS=v2:…,v1:…`, shared with AI keys)
 - [ ] Rotation:
   - changing the passphrase keeps old backups readable
   - a new key pair keeps the old private key, wrapped under the new one
@@ -168,7 +168,7 @@ Lead Claude · Review Codex · Depends: R11-01, R11-02
   - the user's device creates the key pair
   - the passphrase is set
   - the recovery key is shown
-  - the acknowledgement is recorded before the first backup ("Keep this passphrase or recovery key if you want to recover your backups. Without them, no one, including the server admin, can restore your data.")
+  - the recovery file and passphrase bundle are issued, and the acknowledgement is recorded before the first backup and after every key rotation (wording in ADR-0012)
 - [ ] Export: everything the user owns, plus brewery data where they are an Owner. Never passwords, sessions, device or webhook secrets, cloud tokens or shipping addresses
 - [ ] Restore:
   - into the same or another server, into a new or existing account
