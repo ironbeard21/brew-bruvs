@@ -12,9 +12,15 @@ and the archive. [Backup design](adr/0012-per-user-backups.md)
 
 ## Before registering a provider
 
-Set `BASE_URL` to the public HTTPS origin users open, such as `https://brew.example.org`. Use that
-origin in the callback addresses below, with the same scheme, port, and path. Redirect URIs are
-registered as **Web** application callbacks.
+Set `BASE_URL` to the HTTPS address users open, such as `https://brew.example.org`. Register the
+callback addresses below as **Web** application callbacks. The registered address must match the
+callback's scheme, hostname, port, and path.
+
+A LAN address such as `http://192.168.1.20:8080` cannot be registered as a callback. For a home
+server, use a hostname under a registered domain and serve it over HTTPS, for example with a
+reverse proxy and a trusted certificate. The user's browser must be able to reach that address
+while connecting the provider. If you keep the server on plain HTTP, use manual backups through
+the system file picker.
 
 | Provider     | Redirect URI for `https://brew.example.org`                    |
 | ------------ | -------------------------------------------------------------- |

@@ -177,6 +177,57 @@ it.each([
   expect(fetcher).toHaveBeenCalledWith(endpoint, expect.objectContaining({ method: "POST" }));
 });
 
+it("refreshes an expired Dropbox access token before retrying revoke", async () => {
+  const { client, fetcher } = fixture("dropbox");
+  const revokeUrl = "https://api.dropboxapi.com/2/auth/token/revoke";
+  fetcher
+    .mockResolvedValueOnce(
+      Response.json({ error: { ".tag": "expired_access_token" } }, { status: 401 }),
+    )
+    .mockResolvedValueOnce(Response.json({ access_token: "fresh-access", expires_in: 3600 }))
+    .mockResolvedValueOnce(new Response(null));
+
+  await expect(
+    client.revoke({ accessToken: "expired-access", refreshToken: "refresh" }),
+  ).resolves.toBe("revoked");
+  expect(fetcher).toHaveBeenNthCalledWith(
+    1,
+    revokeUrl,
+    expect.objectContaining({ headers: { Authorization: "Bearer expired-access" } }),
+  );
+  expect(fetcher).toHaveBeenNthCalledWith(
+    2,
+    "https://api.dropboxapi.com/oauth2/token",
+    expect.objectContaining({
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: "refresh",
+        client_id: "test-client-id",
+        client_secret: "test-client-secret",
+      }),
+    }),
+  );
+  expect(fetcher).toHaveBeenNthCalledWith(
+    3,
+    revokeUrl,
+    expect.objectContaining({ headers: { Authorization: "Bearer fresh-access" } }),
+  );
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+it("does not report Dropbox credentials revoked if the retry fails", async () => {
+  const { client, fetcher } = fixture("dropbox");
+  fetcher
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ access_token: "fresh-access", expires_in: 3600 }))
+    .mockResolvedValueOnce(new Response(null, { status: 401 }));
+
+  await expect(
+    client.revoke({ accessToken: "expired-access", refreshToken: "refresh" }),
+  ).rejects.toThrow("OAuth revoke failed (HTTP 401)");
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
 it("reports that OneDrive consent must be revoked by the user", async () => {
   const { client, fetcher } = fixture("onedrive");
   expect(await client.revoke({ accessToken: "access", refreshToken: "refresh" })).toBe(

@@ -118,6 +118,10 @@ export function createBackupProvider(
     };
   }
 
+  function refresh(refreshToken: string) {
+    return tokenRequest({ grant_type: "refresh_token", refresh_token: refreshToken }, refreshToken);
+  }
+
   return {
     authorizationUrl(state: string, challenge: string): URL {
       const url = new URL(settings.authorize);
@@ -142,12 +146,7 @@ export function createBackupProvider(
       });
     },
 
-    refresh(refreshToken: string) {
-      return tokenRequest(
-        { grant_type: "refresh_token", refresh_token: refreshToken },
-        refreshToken,
-      );
-    },
+    refresh,
 
     async revoke(connection: { accessToken: string; refreshToken: string }) {
       // Personal Microsoft accounts have no app-specific token revoke endpoint. The caller
@@ -159,10 +158,19 @@ export function createBackupProvider(
           body: new URLSearchParams({ token: connection.refreshToken }),
         });
       } else {
-        await request("OAuth revoke", `${dropboxApi}/auth/token/revoke`, {
-          method: "POST",
-          headers: headers(connection.accessToken),
-        });
+        const revokeDropbox = (accessToken: string) =>
+          request("OAuth revoke", `${dropboxApi}/auth/token/revoke`, {
+            method: "POST",
+            headers: headers(accessToken),
+          });
+        try {
+          await revokeDropbox(connection.accessToken);
+        } catch (error) {
+          if (!(error instanceof BackupProviderError) || error.status !== 401) throw error;
+          // An expired access token can still have a valid refresh token. Revoke both with a fresh one.
+          const { accessToken } = await refresh(connection.refreshToken);
+          await revokeDropbox(accessToken);
+        }
       }
       return "revoked" as const;
     },
