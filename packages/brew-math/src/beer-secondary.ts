@@ -21,10 +21,10 @@ import { type CalcResult, fail, ok, outside } from "./result.ts";
  */
 export const DRY_HOP_G_PER_L = { standardMin: 5, standardMax: 8, extreme: 22 } as const;
 
-/** Where a rate sits against the published standard range. */
 /** Highest dry-hop rate either direction accepts, g/L: above the review's 22 g/L extreme. */
 const MAX_DRY_HOP_G_PER_L = 30;
 
+/** Where a rate sits against the published standard range. */
 export type DryHopBand = "below-standard" | "standard" | "above-standard";
 
 function dryHopBand(rateGPerL: number): DryHopBand {
