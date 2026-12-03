@@ -22,6 +22,9 @@ import { type CalcResult, fail, ok, outside } from "./result.ts";
 export const DRY_HOP_G_PER_L = { standardMin: 5, standardMax: 8, extreme: 22 } as const;
 
 /** Where a rate sits against the published standard range. */
+/** Highest dry-hop rate either direction accepts, g/L: above the review's 22 g/L extreme. */
+const MAX_DRY_HOP_G_PER_L = 30;
+
 export type DryHopBand = "below-standard" | "standard" | "above-standard";
 
 function dryHopBand(rateGPerL: number): DryHopBand {
@@ -39,12 +42,16 @@ export function dryHop(
   volumeL: number,
   rateGPerL: number,
 ): CalcResult<{ grams: number; band: DryHopBand }> {
-  const err = outside("Volume", volumeL, 0.1, 100000) ?? outside("Rate", rateGPerL, 0, 30);
+  const err =
+    outside("Volume", volumeL, 0.1, 100000) ?? outside("Rate", rateGPerL, 0, MAX_DRY_HOP_G_PER_L);
   if (err) return fail(err);
   return ok({ grams: rateGPerL * volumeL, band: dryHopBand(rateGPerL) });
 }
 
-/** Dry-hop rate in g/L from grams of hops and beer volume, with its band (DRY_HOP_G_PER_L). */
+/**
+ * Dry-hop rate in g/L from grams of hops and beer volume, with its band (DRY_HOP_G_PER_L).
+ * The rate must be 0–30 g/L, the same bound as dryHop.
+ */
 export function dryHopRate(
   hopGrams: number,
   volumeL: number,
@@ -52,6 +59,8 @@ export function dryHopRate(
   const err = outside("Hops", hopGrams, 0, 3000000) ?? outside("Volume", volumeL, 0.1, 100000);
   if (err) return fail(err);
   const rateGPerL = hopGrams / volumeL;
+  const rateErr = outside("Rate", rateGPerL, 0, MAX_DRY_HOP_G_PER_L);
+  if (rateErr) return fail(rateErr);
   return ok({ rateGPerL, band: dryHopBand(rateGPerL) });
 }
 
@@ -189,7 +198,8 @@ export function backsweeten(input: {
  * ABV % after a secondary addition that ferments: the addition's gravity rise (from
  * fruitAddition, or any sugar) is added to the original gravity, and ABV is taken from that
  * effective OG to the gravity after the secondary fermentation, with abvStandard or
- * abvAlternate. Assumes the addition doesn't change the volume noticeably.
+ * abvAlternate. The original gravity is checked on its own (1.000–1.200, as abvStandard) as
+ * well as the effective OG. Assumes the addition doesn't change the volume noticeably.
  */
 export function abvAfterSecondary(input: {
   og: number;
@@ -198,7 +208,7 @@ export function abvAfterSecondary(input: {
   formula?: "standard" | "alternate";
 }): CalcResult<{ effectiveOg: number; abv: number }> {
   const { og, sgRise, finalSg, formula = "standard" } = input;
-  const err = outside("Gravity rise", sgRise, 0, 0.2);
+  const err = outside("Original gravity", og, 1.0, 1.2) ?? outside("Gravity rise", sgRise, 0, 0.2);
   if (err) return fail(err);
   const effectiveOg = og + sgRise;
   const abv = (formula === "alternate" ? abvAlternate : abvStandard)(effectiveOg, finalSg);

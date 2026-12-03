@@ -25,6 +25,7 @@ const cases: [string, () => CalcResult<unknown>, string][] = [
   ["dryHop: no volume", () => dryHop(0, 5), "Volume"],
   ["dryHopRate: no volume", () => dryHopRate(100, 0), "Volume"],
   ["dryHopRate: negative hops", () => dryHopRate(-1, 10), "Hops"],
+  ["dryHopRate: rate above dryHop's limit", () => dryHopRate(1000, 1), "Rate"],
   ["dryHopStandardRange: no volume", () => dryHopStandardRange(0), "Volume"],
   [
     "fruitAddition: fraction above 1",
@@ -50,6 +51,11 @@ const cases: [string, () => CalcResult<unknown>, string][] = [
     () => abvAfterSecondary({ og: 1.05, sgRise: 0.002, finalSg: 1.06 }),
     "higher than original",
   ],
+  [
+    "abvAfterSecondary: OG below 1.000 even though OG + rise is valid",
+    () => abvAfterSecondary({ og: 0.99, sgRise: 0.025, finalSg: 1.0 }),
+    "Original gravity",
+  ],
   ["doseForVolume: negative rate", () => doseForVolume(-1, 19), "Rate"],
 ];
 
@@ -61,6 +67,22 @@ describe("beer secondary out-of-range inputs", () => {
       if (!result.ok) expect(result.error.message).toContain(message);
     });
   }
+});
+
+describe("dry-hop rate bounds match in both directions", () => {
+  it("accepts the 30 g/L limit both ways and round-trips", () => {
+    const forward = dryHop(19, 30);
+    expect(forward.ok).toBe(true);
+    if (!forward.ok) return;
+    const back = dryHopRate(forward.value.grams, 19);
+    expect(back.ok).toBe(true);
+    if (back.ok) expect(back.value.rateGPerL).toBeCloseTo(30, 12);
+  });
+
+  it("rejects just above 30 g/L both ways", () => {
+    expect(dryHop(19, 30.001).ok).toBe(false);
+    expect(dryHopRate(30.001 * 19, 19).ok).toBe(false);
+  });
 });
 
 describe("beer secondary reference values", () => {
