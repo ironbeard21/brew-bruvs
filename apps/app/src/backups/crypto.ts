@@ -14,10 +14,13 @@ export const WEB_APP_BACKUP_WARNING =
   "You are using the web app served by your server. An operator who changes the web app's code could capture a passphrase, recovery file, or restored data entered here. For the strongest protection against an active server operator, create keys and restore in the Brew-Bruvs app from the App Store or Play Store, or decrypt archives locally with stock age.";
 
 /**
- * ADR-0012 sets the scrypt work factor above age's default (18) to resist offline
- * guessing if a user opts into storing their passphrase bundle on the server.
+ * Default scrypt log2(N) work factor (r=8, p=1 => 2^16 * 1 KiB = 64 MiB RAM).
+ * Pure-JS scrypt on Hermes requires 1024 * 2^logN bytes of contiguous memory:
+ * logN=18 (256 MiB) and logN=19 (512 MiB) risk out-of-memory kills and multi-second
+ * UI freezes on mid-range phones. Web and mobile share logN=16 so any bundle sealed
+ * on web can always be restored on a phone, paired with strong passphrase enforcement.
  */
-export const DEFAULT_SCRYPT_WORK_FACTOR = 19;
+export const DEFAULT_SCRYPT_WORK_FACTOR = 16;
 export const MIN_PASSPHRASE_LENGTH = 12;
 export const MIN_PASSPHRASE_ENTROPY_BITS = 50;
 
@@ -29,6 +32,132 @@ export interface PassphraseStrengthResult {
   label: PassphraseStrengthLabel;
   entropyBits: number;
   feedback: string;
+}
+
+export interface NativeCryptoShim {
+  getRandomValues<T extends ArrayBufferView>(array: T): T;
+  sha256(bytes: Uint8Array): Promise<ArrayBuffer>;
+}
+
+let cachedNativeShim: NativeCryptoShim | null = null;
+
+async function loadExpoCryptoShim(): Promise<NativeCryptoShim> {
+  if (cachedNativeShim) return cachedNativeShim;
+  const ExpoCrypto = await import("expo-crypto");
+  cachedNativeShim = {
+    getRandomValues<T extends ArrayBufferView>(array: T): T {
+      return ExpoCrypto.getRandomValues(
+        array as unknown as Parameters<typeof ExpoCrypto.getRandomValues>[0],
+      ) as unknown as T;
+    },
+    async sha256(bytes: Uint8Array): Promise<ArrayBuffer> {
+      const buf = bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength,
+      ) as ArrayBuffer;
+      return ExpoCrypto.digest(ExpoCrypto.CryptoDigestAlgorithm.SHA256, new Uint8Array(buf));
+    },
+  };
+  return cachedNativeShim;
+}
+
+/**
+ * Ensures `globalThis.crypto.getRandomValues` is available on native runtimes (Hermes)
+ * via `expo-crypto`, and ensures `age-encryption`'s X25519 WebCrypto detection cleanly
+ * falls back to `@noble/curves/ed25519` instead of throwing TypeError when `crypto.subtle`
+ * is missing.
+ */
+export async function ensureNativeCryptoRuntime(shimOverride?: NativeCryptoShim): Promise<void> {
+  const g = globalThis as unknown as {
+    crypto?: {
+      getRandomValues?: <T extends ArrayBufferView>(array: T) => T;
+      subtle?: {
+        importKey?: (...args: unknown[]) => Promise<unknown>;
+        digest?: (algo: string, data: BufferSource) => Promise<ArrayBuffer>;
+      };
+    };
+  };
+
+  if (typeof g.crypto?.getRandomValues !== "function") {
+    const shim = shimOverride ?? (await loadExpoCryptoShim());
+    if (!g.crypto) {
+      g.crypto = {};
+    }
+    g.crypto.getRandomValues = (array) => shim.getRandomValues(array);
+  }
+
+  // `age-encryption/dist/x25519.js` only falls back to `@noble/curves` on ReferenceError
+  // or DOMException("NotSupportedError"). When `globalThis.crypto` exists without `.subtle`
+  // (such as Hermes with a getRandomValues polyfill), calling `crypto.subtle.importKey`
+  // throws TypeError and aborts unless `.subtle.importKey` rejects with NotSupportedError.
+  if (g.crypto && typeof g.crypto.subtle?.importKey !== "function") {
+    const existingSubtle = g.crypto.subtle ?? {};
+    g.crypto.subtle = {
+      ...existingSubtle,
+      importKey: async () => {
+        if (typeof DOMException !== "undefined") {
+          throw new DOMException(
+            "WebCrypto X25519 is not supported in this runtime",
+            "NotSupportedError",
+          );
+        }
+        throw new ReferenceError("crypto.subtle is not available");
+      },
+    };
+  }
+}
+
+function bytesToReadableStream(bytes: Uint8Array): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+}
+
+async function readStreamToBytes(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        chunks.push(value);
+        total += value.byteLength;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+/**
+ * Encrypts bytes through `age-encryption`'s `ReadableStream` path so React Native's
+ * `whatwg-fetch` `Response` polyfill (which mangles `new Response(readableStream)` into
+ * `"[object ReadableStream]"`) is never called.
+ */
+async function encryptViaStream(encrypter: Encrypter, plaintext: Uint8Array): Promise<Uint8Array> {
+  const encryptedStream = await encrypter.encrypt(bytesToReadableStream(plaintext));
+  return readStreamToBytes(encryptedStream);
+}
+
+/**
+ * Decrypts bytes through `age-encryption`'s `ReadableStream` path, avoiding
+ * `new Response(readableStream)` on React Native / Hermes.
+ */
+async function decryptViaStream(decrypter: Decrypter, ciphertext: Uint8Array): Promise<Uint8Array> {
+  const decryptedStream = await decrypter.decrypt(bytesToReadableStream(ciphertext));
+  return readStreamToBytes(decryptedStream);
 }
 
 const COMMON_WEAK_TOKENS = [
@@ -132,7 +261,6 @@ export function evaluatePassphraseStrength(raw: string): PassphraseStrengthResul
     }
   }
 
-  // Estimate effective character-pool entropy discounted for low unique ratio.
   let poolSize = 0;
   if (/[a-z]/.test(value)) poolSize += 26;
   if (/[A-Z]/.test(value)) poolSize += 26;
@@ -145,7 +273,6 @@ export function evaluatePassphraseStrength(raw: string): PassphraseStrengthResul
     value.length * Math.log2(Math.max(poolSize, 2)) * (0.45 + 0.55 * uniqueRatio),
   );
 
-  // Also credit true multi-word passphrases (e.g. "copper-kettle-wildflower-stout")
   const distinctWords = new Set(
     lower
       .split(/[\s\-_.,/]+/)
@@ -240,6 +367,7 @@ function keyIdFromRecipient(recipient: string, version: number): string {
 }
 
 export async function generateBackupKeyEntry(version: number): Promise<BackupKeyEntry> {
+  await ensureNativeCryptoRuntime();
   const identity = await generateX25519Identity();
   const recipient = await identityToRecipient(identity);
   return {
@@ -340,6 +468,7 @@ export function parseRecoveryFile(text: string): string[] {
 
 /** Rebuilds a BackupKeySet from an imported recovery file (e.g. when rotating on a new device). */
 export async function importKeySetFromRecoveryFile(text: string): Promise<BackupKeySet> {
+  await ensureNativeCryptoRuntime();
   const identities = parseRecoveryFile(text);
   const createdAt = new Date().toISOString();
   const keys: BackupKeyEntry[] = [];
@@ -388,13 +517,14 @@ export async function sealPassphraseBundle(
   if (!strength.ok) {
     throw new Error(strength.feedback);
   }
+  await ensureNativeCryptoRuntime();
 
   const scryptWorkFactor = opts.scryptWorkFactor ?? DEFAULT_SCRYPT_WORK_FACTOR;
   const recoveryText = formatRecoveryFile(keySet);
   const encrypter = new Encrypter();
   encrypter.setPassphrase(passphrase);
   encrypter.setScryptWorkFactor(scryptWorkFactor);
-  const bytes = await encrypter.encrypt(recoveryText);
+  const bytes = await encryptViaStream(encrypter, new TextEncoder().encode(recoveryText));
 
   return {
     bytes,
@@ -415,11 +545,12 @@ export async function openPassphraseBundle(
   if (!passphrase) {
     throw new Error("Enter your backup passphrase to unlock the passphrase bundle.");
   }
+  await ensureNativeCryptoRuntime();
   const decrypter = new Decrypter();
   decrypter.addPassphrase(passphrase);
   try {
-    const recoveryText = await decrypter.decrypt(bundleBytes, "text");
-    // Validate that the decrypted payload actually holds valid age identities.
+    const plainBytes = await decryptViaStream(decrypter, bundleBytes);
+    const recoveryText = new TextDecoder("utf-8").decode(plainBytes);
     parseRecoveryFile(recoveryText);
     return recoveryText;
   } catch (err) {
@@ -440,9 +571,10 @@ export async function encryptBytesToRecipient(
   plaintext: Uint8Array,
   recipient: string,
 ): Promise<Uint8Array> {
+  await ensureNativeCryptoRuntime();
   const encrypter = new Encrypter();
   encrypter.addRecipient(recipient);
-  return encrypter.encrypt(plaintext);
+  return encryptViaStream(encrypter, plaintext);
 }
 
 /**
@@ -453,13 +585,14 @@ export async function decryptArchiveWithRecoveryFile(
   archiveBytes: Uint8Array,
   recoveryFileText: string,
 ): Promise<Uint8Array> {
+  await ensureNativeCryptoRuntime();
   const identities = parseRecoveryFile(recoveryFileText);
   const decrypter = new Decrypter();
   for (const identity of identities) {
     decrypter.addIdentity(identity);
   }
   try {
-    return await decrypter.decrypt(archiveBytes, "uint8array");
+    return await decryptViaStream(decrypter, archiveBytes);
   } catch {
     throw new Error(
       "Could not decrypt archive with this recovery file. If the archive was made after a key rotation, use your newer recovery file.",
@@ -489,7 +622,16 @@ export function hasZipSignature(bytes: Uint8Array): boolean {
   return isLocalFile || isEmptyZip;
 }
 
-export async function inspectDecryptedArchive(bytes: Uint8Array): Promise<DecryptedArchiveSummary> {
+function bufferToHex(buf: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function inspectDecryptedArchive(
+  bytes: Uint8Array,
+  shimOverride?: NativeCryptoShim,
+): Promise<DecryptedArchiveSummary> {
   let sha256Hex: string | null = null;
   if (typeof globalThis.crypto?.subtle?.digest === "function") {
     try {
@@ -498,9 +640,16 @@ export async function inspectDecryptedArchive(bytes: Uint8Array): Promise<Decryp
         bytes.byteOffset + bytes.byteLength,
       ) as ArrayBuffer;
       const digest = await globalThis.crypto.subtle.digest("SHA-256", buf);
-      sha256Hex = Array.from(new Uint8Array(digest))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
+      sha256Hex = bufferToHex(digest);
+    } catch {
+      sha256Hex = null;
+    }
+  }
+  if (sha256Hex === null) {
+    try {
+      const shim = shimOverride ?? (await loadExpoCryptoShim());
+      const digest = await shim.sha256(bytes);
+      sha256Hex = bufferToHex(digest);
     } catch {
       sha256Hex = null;
     }

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { createHash, randomFillSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BACKUP_ACKNOWLEDGEMENT_TEXT,
@@ -11,18 +13,27 @@ import {
   decryptArchiveWithPassphraseBundle,
   decryptArchiveWithRecoveryFile,
   encryptBytesToRecipient,
+  ensureNativeCryptoRuntime,
   evaluatePassphraseStrength,
   formatRecoveryFile,
   getActiveBackupKey,
   importKeySetFromRecoveryFile,
   inspectDecryptedArchive,
+  type NativeCryptoShim,
   openPassphraseBundle,
   parseRecoveryFile,
   rotateBackupKeySet,
   sealPassphraseBundle,
   WEB_APP_BACKUP_WARNING,
 } from "../src/backups/crypto";
-import { unlockedArchiveFilename } from "../src/backups/fileIO";
+import {
+  type BackupNativeShareAdapter,
+  exportBinaryFile,
+  exportTextFile,
+  pickTextFile,
+  printRecoveryFile,
+  unlockedArchiveFilename,
+} from "../src/backups/fileIO";
 import { BackupSetupWizard } from "../src/components/backups/BackupSetupWizard";
 import { LocalRestoreVerifier } from "../src/components/backups/LocalRestoreVerifier";
 import type { KeyValueStorage } from "../src/state/storage";
@@ -64,8 +75,67 @@ function makeFakeZipBytes(payloadText: string): Uint8Array {
 }
 
 describe("Backup passphrase strength & ADR-0012 crypto", () => {
-  it("uses a production scrypt work factor strictly above age's default (18)", () => {
-    expect(DEFAULT_SCRYPT_WORK_FACTOR).toBeGreaterThan(18);
+  it("uses a phone-safe default scrypt work factor (logN=16, 64 MiB RAM) to avoid OOM on mobile", () => {
+    expect(DEFAULT_SCRYPT_WORK_FACTOR).toBe(16);
+  });
+
+  it("works in a simulated Hermes native runtime without crypto.subtle, getRandomValues, or ReadableStream-capable Response", async () => {
+    const originalCrypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+    const originalResponse = globalThis.Response;
+
+    const mockExpoShim: NativeCryptoShim = {
+      getRandomValues<T extends ArrayBufferView>(arr: T): T {
+        randomFillSync(new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength));
+        return arr;
+      },
+      async sha256(bytes: Uint8Array): Promise<ArrayBuffer> {
+        const digest = createHash("sha256").update(bytes).digest();
+        return digest.buffer.slice(digest.byteOffset, digest.byteOffset + digest.byteLength);
+      },
+    };
+
+    try {
+      // Simulate Hermes: no crypto.getRandomValues, no crypto.subtle
+      Object.defineProperty(globalThis, "crypto", {
+        value: {},
+        configurable: true,
+        writable: true,
+      });
+      // Simulate React Native's whatwg-fetch Response that fails on ReadableStream
+      globalThis.Response = class BrokenNativeResponse {
+        constructor(body: unknown) {
+          if (typeof ReadableStream !== "undefined" && body instanceof ReadableStream) {
+            throw new Error("whatwg-fetch Response cannot consume ReadableStream");
+          }
+        }
+      } as unknown as typeof Response;
+
+      await ensureNativeCryptoRuntime(mockExpoShim);
+
+      const passphrase = "copper-kettle-wildflower-stout";
+      const keySet = await createBackupKeySet();
+      const active = getActiveBackupKey(keySet);
+      const bundle = await sealPassphraseBundle(keySet, passphrase, {
+        scryptWorkFactor: TEST_SCRYPT_WORK_FACTOR,
+      });
+      const plainZip = makeFakeZipBytes('{"manifest":"hermes-sim"}');
+      const encrypted = await encryptBytesToRecipient(plainZip, active.recipient);
+      const decrypted = await decryptArchiveWithPassphraseBundle(
+        encrypted,
+        bundle.bytes,
+        passphrase,
+      );
+      expect(decrypted).toEqual(plainZip);
+
+      const summary = await inspectDecryptedArchive(decrypted, mockExpoShim);
+      expect(summary.isValidZip).toBe(true);
+      expect(summary.sha256Hex).toMatch(/^[0-9a-f]{64}$/);
+    } finally {
+      if (originalCrypto) {
+        Object.defineProperty(globalThis, "crypto", originalCrypto);
+      }
+      globalThis.Response = originalResponse;
+    }
   });
 
   it("refuses weak passphrases and accepts strong random or multi-word passphrases", () => {
@@ -205,8 +275,8 @@ describe("iOS iCloud Drive backup entitlements (app.json)", () => {
 describe("BackupSetupWizard UI", () => {
   it("shows web security warning, enforces passphrase strength & acknowledgement, allows server-bundle opt-out, and resets acknowledgement on rotation", async () => {
     const onReadyChange = vi.fn();
-    const onExportRecovery = vi.fn(async () => "download");
-    const onExportBundle = vi.fn(async () => "download");
+    const onExportRecovery = vi.fn(async () => "download" as const);
+    const onExportBundle = vi.fn(async () => "download" as const);
 
     render(
       <ThemeProvider storage={createMemoryStorage()}>
@@ -320,6 +390,198 @@ describe("BackupSetupWizard UI", () => {
       </ThemeProvider>,
     );
     expect(screen.queryByTestId("backup-web-security-warning")).toBeNull();
+  });
+
+  it("shares real recovery & bundle files on Android/iOS via expo-sharing, surfaces failures without marking saved, and saved files reopen archives", async () => {
+    const passphrase = "copper-kettle-wildflower-stout";
+    const keySet = await createBackupKeySet();
+    const recoveryText = formatRecoveryFile(keySet);
+    const bundle = await sealPassphraseBundle(keySet, passphrase, {
+      scryptWorkFactor: TEST_SCRYPT_WORK_FACTOR,
+    });
+    const plainZip = makeFakeZipBytes('{"manifest":"native-share-roundtrip"}');
+    const encrypted = await encryptBytesToRecipient(plainZip, getActiveBackupKey(keySet).recipient);
+
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+    try {
+      const savedFiles = new Map<string, Uint8Array>();
+      const sharedCalls: Array<{ uri: string; mimeType: string; uti: string }> = [];
+      const adapter: BackupNativeShareAdapter = {
+        async writeCacheFile(filename, bytes) {
+          savedFiles.set(filename, bytes);
+          return `file:///cache/${filename}`;
+        },
+        async isSharingAvailable() {
+          return true;
+        },
+        async shareFile(uri, opts) {
+          sharedCalls.push({ uri, mimeType: opts.mimeType, uti: opts.uti });
+        },
+      };
+
+      const recOutcome = await exportTextFile(
+        { filename: "recovery-v1.txt", contents: recoveryText },
+        adapter,
+      );
+      const bundleOutcome = await exportBinaryFile(
+        { filename: "bundle-v1.txt.age", bytes: bundle.bytes },
+        adapter,
+      );
+      expect(recOutcome).toBe("share");
+      expect(bundleOutcome).toBe("share");
+      expect(sharedCalls[0]).toEqual({
+        uri: "file:///cache/recovery-v1.txt",
+        mimeType: "text/plain",
+        uti: "public.plain-text",
+      });
+      expect(sharedCalls[1]).toEqual({
+        uri: "file:///cache/bundle-v1.txt.age",
+        mimeType: "application/octet-stream",
+        uti: "public.data",
+      });
+
+      // Reopen the exact saved files and verify BOTH decrypt the archive
+      const reopenedRecovery = new TextDecoder().decode(savedFiles.get("recovery-v1.txt"));
+      const reopenedBundle = savedFiles.get("bundle-v1.txt.age") ?? new Uint8Array();
+      expect(await decryptArchiveWithRecoveryFile(encrypted, reopenedRecovery)).toEqual(plainZip);
+      expect(
+        await decryptArchiveWithPassphraseBundle(encrypted, reopenedBundle, passphrase),
+      ).toEqual(plainZip);
+
+      // When native sharing is unavailable, export MUST fail loudly
+      await expect(
+        exportBinaryFile(
+          { filename: "bundle-v1.txt.age", bytes: bundle.bytes },
+          { ...adapter, isSharingAvailable: async () => false },
+        ),
+      ).rejects.toThrow(/NOT saved/i);
+    } finally {
+      Object.defineProperty(Platform, "OS", { value: originalOS, configurable: true });
+    }
+
+    // In the wizard UI, a failed export shows an error and does NOT mark the button saved
+    render(
+      <ThemeProvider storage={createMemoryStorage()}>
+        <BackupSetupWizard
+          scryptWorkFactor={TEST_SCRYPT_WORK_FACTOR}
+          isWebOverride={false}
+          onExportRecoveryFile={async () => {
+            throw new Error("Share sheet failed");
+          }}
+        />
+      </ThemeProvider>,
+    );
+    fireEvent.change(screen.getByTestId("backup-passphrase-input"), {
+      target: { value: passphrase },
+    });
+    fireEvent.change(screen.getByTestId("backup-passphrase-confirm-input"), {
+      target: { value: passphrase },
+    });
+    fireEvent.click(screen.getByTestId("backup-generate-button"));
+    await waitFor(() => {
+      expect(screen.getByTestId("backup-download-recovery-button")).toBeTruthy();
+    });
+    fireEvent.click(screen.getByTestId("backup-download-recovery-button"));
+    await waitFor(() => {
+      expect(screen.getByTestId("backup-setup-error").textContent).toContain("Share sheet failed");
+    });
+    expect(screen.getByTestId("backup-download-recovery-button").textContent).not.toContain("✓");
+  });
+
+  it("opens a real print dialog via iframe on web and clears import busy state when file picker is canceled", async () => {
+    // 1. Test iframe-based web print action
+    const printSpy = vi.fn();
+    const origCreateElement = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, "createElement").mockImplementation(((tagName: string) => {
+      const el = origCreateElement(tagName);
+      if (tagName.toLowerCase() === "iframe") {
+        const iframeEl = el as HTMLIFrameElement;
+        const fakeDoc = {
+          written: "",
+          open() {},
+          write(html: string) {
+            this.written += html;
+          },
+          close() {},
+        };
+        Object.defineProperty(iframeEl, "contentDocument", { value: fakeDoc, configurable: true });
+        Object.defineProperty(iframeEl, "contentWindow", {
+          value: {
+            document: fakeDoc,
+            focus() {},
+            print: printSpy,
+            addEventListener() {},
+          },
+          configurable: true,
+        });
+      }
+      return el;
+    }) as typeof document.createElement);
+
+    try {
+      const outcome = await printRecoveryFile("AGE-SECRET-KEY-1TEST", "recovery.txt");
+      expect(outcome).toBe("print");
+      expect(printSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      createSpy.mockRestore();
+    }
+
+    // 2. Test canceling the web file picker resolves null, clears busy state, and allows reopening a second time
+    const createdInputs: HTMLInputElement[] = [];
+    const inputCreateSpy = vi.spyOn(document, "createElement").mockImplementation(((
+      tagName: string,
+    ) => {
+      const el = origCreateElement(tagName);
+      if (tagName.toLowerCase() === "input") {
+        const inputEl = el as HTMLInputElement;
+        inputEl.click = () => {
+          createdInputs.push(inputEl);
+        };
+      }
+      return el;
+    }) as typeof document.createElement);
+
+    try {
+      const firstPick = pickTextFile();
+      expect(createdInputs).toHaveLength(1);
+      createdInputs[0]?.dispatchEvent(new Event("cancel"));
+      expect(await firstPick).toBeNull();
+
+      // Now verify the wizard clears busy state on cancel and can open the picker a second time
+      render(
+        <ThemeProvider storage={createMemoryStorage()}>
+          <BackupSetupWizard
+            scryptWorkFactor={TEST_SCRYPT_WORK_FACTOR}
+            onPickRecoveryFile={pickTextFile}
+          />
+        </ThemeProvider>,
+      );
+
+      const importBtn = screen.getByTestId("backup-import-existing-button");
+      fireEvent.click(importBtn);
+      await waitFor(() => {
+        expect(createdInputs).toHaveLength(2);
+      });
+      // Cancel first click in wizard
+      createdInputs[1]?.dispatchEvent(new Event("cancel"));
+      await waitFor(() => {
+        expect(importBtn.getAttribute("aria-disabled")).not.toBe("true");
+        expect(importBtn.textContent).toContain("Load existing recovery file");
+      });
+
+      // Click import a second time — picker opens cleanly again!
+      fireEvent.click(importBtn);
+      await waitFor(() => {
+        expect(createdInputs).toHaveLength(3);
+      });
+      createdInputs[2]?.dispatchEvent(new Event("cancel"));
+      await waitFor(() => {
+        expect(importBtn.getAttribute("aria-disabled")).not.toBe("true");
+      });
+    } finally {
+      inputCreateSpy.mockRestore();
+    }
   });
 });
 

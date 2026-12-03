@@ -21,6 +21,7 @@ import {
   exportBinaryFile,
   exportTextFile,
   type PickedTextFile,
+  type PrintRecoveryOutcome,
   passphraseBundleFilename,
   pickTextFile,
   printRecoveryFile,
@@ -31,15 +32,21 @@ import { radii, spacing, type ThemeColors } from "../../theme";
 import { Banner, Button, Card, TextField } from "../ui";
 
 export interface BackupSetupWizardProps {
-  /** Overrides scrypt work factor (defaults to DEFAULT_SCRYPT_WORK_FACTOR = 19). */
+  /** Overrides scrypt work factor (defaults to DEFAULT_SCRYPT_WORK_FACTOR = 16). */
   scryptWorkFactor?: number;
   /** Optional platform override for testing web vs native notices. */
   isWebOverride?: boolean;
   /** Optional IO overrides for testing. */
   onPickRecoveryFile?: () => Promise<PickedTextFile | null>;
-  onExportRecoveryFile?: (opts: { filename: string; contents: string }) => Promise<unknown>;
-  onExportBundleFile?: (opts: { filename: string; bytes: Uint8Array }) => Promise<unknown>;
-  onPrintRecoveryFile?: (recoveryText: string, filename: string) => Promise<void>;
+  onExportRecoveryFile?: (opts: {
+    filename: string;
+    contents: string;
+  }) => Promise<"download" | "share">;
+  onExportBundleFile?: (opts: {
+    filename: string;
+    bytes: Uint8Array;
+  }) => Promise<"download" | "share">;
+  onPrintRecoveryFile?: (recoveryText: string, filename: string) => Promise<PrintRecoveryOutcome>;
   /** Notified whenever a user completes acknowledgement with ready material. */
   onReadyChange?: (payload: {
     activeRecipient: string;
@@ -235,11 +242,16 @@ export function BackupSetupWizard({
   const handleDownloadRecovery = async () => {
     if (!keySet || !recoveryText) return;
     setError(null);
+    setNotice(null);
     try {
       const filename = recoveryFilename(keySet.version);
-      await onExportRecoveryFile({ filename, contents: recoveryText });
+      const outcome = await onExportRecoveryFile({ filename, contents: recoveryText });
       setSavedRecoveryFile(true);
-      setNotice(`Exported recovery file: ${filename}`);
+      setNotice(
+        outcome === "share"
+          ? `Opened native file share sheet for ${filename}. Make sure you save the file to your device or files app.`
+          : `Downloaded recovery file: ${filename}`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not export recovery file.");
     }
@@ -248,11 +260,22 @@ export function BackupSetupWizard({
   const handlePrintRecovery = async () => {
     if (!keySet || !recoveryText) return;
     setError(null);
+    setNotice(null);
     try {
       const filename = recoveryFilename(keySet.version);
-      await onPrintRecoveryFile(recoveryText, filename);
+      const outcome = await onPrintRecoveryFile(recoveryText, filename);
       setSavedRecoveryFile(true);
-      setNotice(`Opened print sheet for ${filename}.`);
+      if (outcome === "print") {
+        setNotice(`Opened print dialog for ${filename}.`);
+      } else if (outcome === "share") {
+        setNotice(
+          `Opened native share sheet for ${filename}. Choose Print or Save to Files to keep a copy.`,
+        );
+      } else {
+        setNotice(
+          `Browser print dialog was unavailable; downloaded ${filename} so you can print it directly.`,
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not print recovery file.");
     }
@@ -261,11 +284,16 @@ export function BackupSetupWizard({
   const handleDownloadBundle = async () => {
     if (!keySet || !sealedBundle) return;
     setError(null);
+    setNotice(null);
     try {
       const filename = passphraseBundleFilename(keySet.version);
-      await onExportBundleFile({ filename, bytes: sealedBundle.bytes });
+      const outcome = await onExportBundleFile({ filename, bytes: sealedBundle.bytes });
       setSavedBundleFile(true);
-      setNotice(`Exported passphrase bundle: ${filename}`);
+      setNotice(
+        outcome === "share"
+          ? `Opened native file share sheet for ${filename}. Make sure you save the file to your device or files app.`
+          : `Downloaded passphrase bundle: ${filename}`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not export passphrase bundle.");
     }
