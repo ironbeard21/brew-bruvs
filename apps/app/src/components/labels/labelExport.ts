@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Platform, Share } from "react-native";
+import { Platform } from "react-native";
 import {
   BEVERAGE_LABELS,
   bytesToBase64,
@@ -14,6 +14,7 @@ import {
   PRINT_DPI,
   validateLabelImageBytes,
 } from "./labelModel";
+import { injectPngDpi, renderLabelPngBytes } from "./labelPng";
 
 export interface LabelStatItem {
   label: string;
@@ -49,37 +50,58 @@ function truncate(value: string, maxChars: number): string {
   return `${clean.slice(0, Math.max(1, maxChars - 1))}…`;
 }
 
-function wrapLines(value: string, maxCharsPerLine: number, maxLines: number): string[] {
+/**
+ * Wraps text across lines without dropping any characters. Pass `maxLines` only for
+ * decorative fields (like tasting notes); attribution/credit lines must never be truncated.
+ */
+function wrapLines(value: string, maxCharsPerLine: number, maxLines?: number): string[] {
   const clean = value.trim().replace(/\s+/g, " ");
   if (!clean) return [];
+  const limit = Math.max(10, maxCharsPerLine);
   const words = clean.split(" ");
   const lines: string[] = [];
   let current = "";
+
+  const pushLine = (line: string) => {
+    if (maxLines === undefined || lines.length < maxLines) {
+      lines.push(line);
+    }
+  };
+
   for (const word of words) {
+    if (maxLines !== undefined && lines.length >= maxLines) break;
+    if (word.length > limit) {
+      if (current) {
+        pushLine(current);
+        current = "";
+      }
+      for (let i = 0; i < word.length; i += limit) {
+        if (maxLines !== undefined && lines.length >= maxLines) break;
+        const slice = word.slice(i, i + limit);
+        if (i + limit < word.length) {
+          pushLine(slice);
+        } else {
+          current = slice;
+        }
+      }
+      continue;
+    }
     const candidate = current ? `${current} ${word}` : word;
-    if (candidate.length <= maxCharsPerLine) {
+    if (candidate.length <= limit) {
       current = candidate;
     } else {
-      if (current) lines.push(current);
+      if (current) pushLine(current);
       current = word;
-      if (lines.length >= maxLines) break;
     }
   }
-  if (current && lines.length < maxLines) {
-    lines.push(current);
-  }
-  if (lines.length === maxLines) {
-    const last = lines[maxLines - 1] ?? "";
-    if (last.length > maxCharsPerLine) {
-      lines[maxLines - 1] = truncate(last, maxCharsPerLine);
-    }
-  }
+  if (current) pushLine(current);
   return lines;
 }
 
 /**
  * Renders a deterministic print-ready SVG at exact physical dimensions (mm)
  * and 300 DPI internal coordinate space for all 4 templates.
+ * Recipe attribution is wrapped in full and never truncated (AGENTS.md hard rule 5).
  */
 export function renderLabelSvg(draft: LabelDraft, palette: LabelPalette): string {
   const size = getLabelSize(draft.sizeId);
@@ -93,7 +115,8 @@ export function renderLabelSvg(draft: LabelDraft, palette: LabelPalette): string
   const titleFont = Math.max(42, Math.round(Math.min(w, h) * 0.088));
   const subtitleFont = Math.max(26, Math.round(baseFont * 1.15));
   const smallFont = Math.max(20, Math.round(baseFont * 0.78));
-  const creditFont = Math.max(18, Math.round(baseFont * 0.66));
+  const creditFont = Math.max(16, Math.round(baseFont * 0.62));
+  const creditLineHeight = Math.round(creditFont * 1.32);
 
   const beverageLabel = BEVERAGE_LABELS[draft.beverage].toUpperCase();
   const producer = escapeXml(truncate(draft.producer || "HOMEBREWED", 42).toUpperCase());
@@ -107,7 +130,11 @@ export function renderLabelSvg(draft: LabelDraft, palette: LabelPalette): string
   const stats = extractLabelStats(draft);
   const metaParts = [draft.volumeLabel.trim(), draft.packagedDate.trim()].filter(Boolean);
   const metaLine = escapeXml(metaParts.join("  ·  "));
-  const creditLine = draft.credit ? escapeXml(truncate(formatCreditLine(draft.credit), 78)) : null;
+
+  // Never truncate recipe attribution: wrap across as many lines as needed.
+  const creditMaxChars = Math.max(28, Math.floor((innerW * 0.88) / (creditFont * 0.54)));
+  const creditLines = draft.credit ? wrapLines(formatCreditLine(draft.credit), creditMaxChars) : [];
+  const creditBlockHeight = creditLines.length * creditLineHeight;
 
   const fontSans = "system-ui, -apple-system, Helvetica, Arial, sans-serif";
   const fontSerif = "Georgia, 'Times New Roman', serif";
@@ -144,7 +171,6 @@ export function renderLabelSvg(draft: LabelDraft, palette: LabelPalette): string
       `<text x="${cx}" y="${pad + Math.round(baseFont * 2.3)}" text-anchor="middle" font-family="${fontSans}" font-size="${smallFont}" font-weight="700" letter-spacing="3" fill="${escapeXml(palette.textMuted)}">${producer}</text>`,
     );
   } else {
-    // classic-crest
     parts.push(
       `<rect x="${pad}" y="${pad}" width="${innerW}" height="${innerH}" rx="${Math.round(pad * 0.25)}" fill="${escapeXml(palette.surface)}" stroke="${escapeXml(palette.accent)}" stroke-width="7" />`,
       `<rect x="${pad + 14}" y="${pad + 14}" width="${innerW - 28}" height="${innerH - 28}" rx="${Math.round(pad * 0.15)}" fill="none" stroke="${escapeXml(palette.border)}" stroke-width="3" />`,
@@ -153,19 +179,18 @@ export function renderLabelSvg(draft: LabelDraft, palette: LabelPalette): string
   }
 
   // Optional artwork
-  const artY = isModern ? Math.round(h * 0.25) : pad + Math.round(baseFont * 2.7);
-  let titleY = isModern ? Math.round(h * 0.42) : Math.round(h * 0.42);
+  const artY = isModern ? Math.round(h * 0.24) : pad + Math.round(baseFont * 2.6);
+  let titleY = Math.round(h * 0.41);
   if (draft.artwork) {
-    const artH = Math.round(h * 0.24);
+    const artH = Math.round(h * 0.22);
     const artW = Math.min(Math.round(innerW * 0.42), Math.round(artH * 1.45));
     const artX = Math.round(cx - artW / 2);
     parts.push(
       `<rect x="${artX - 4}" y="${artY - 4}" width="${artW + 8}" height="${artH + 8}" rx="12" fill="${escapeXml(palette.background)}" stroke="${escapeXml(palette.border)}" stroke-width="3" />`,
       `<image href="${escapeXml(draft.artwork.dataUri)}" x="${artX}" y="${artY}" width="${artW}" height="${artH}" preserveAspectRatio="xMidYMid meet" />`,
     );
-    titleY = artY + artH + Math.round(titleFont * 1.15);
+    titleY = artY + artH + Math.round(titleFont * 1.1);
   } else if (!isModern) {
-    // Emblem pill when no custom artwork
     const pillW = Math.round(Math.min(innerW * 0.34, 340));
     const pillH = Math.round(smallFont * 1.7);
     const pillY = artY + Math.round(baseFont * 0.2);
@@ -173,7 +198,7 @@ export function renderLabelSvg(draft: LabelDraft, palette: LabelPalette): string
       `<rect x="${cx - Math.round(pillW / 2)}" y="${pillY}" width="${pillW}" height="${pillH}" rx="${Math.round(pillH / 2)}" fill="${escapeXml(palette.background)}" stroke="${escapeXml(palette.border)}" stroke-width="3" />`,
       `<text x="${cx}" y="${pillY + Math.round(pillH * 0.68)}" text-anchor="middle" font-family="${fontSans}" font-size="${Math.round(smallFont * 0.88)}" font-weight="700" letter-spacing="3" fill="${escapeXml(palette.textMuted)}">${beverageLabel}</text>`,
     );
-    titleY = pillY + pillH + Math.round(titleFont * 1.35);
+    titleY = pillY + pillH + Math.round(titleFont * 1.3);
   }
 
   // Title & subtitle
@@ -182,17 +207,28 @@ export function renderLabelSvg(draft: LabelDraft, palette: LabelPalette): string
   );
   if (subtitle) {
     parts.push(
-      `<text x="${cx}" y="${titleY + Math.round(subtitleFont * 1.35)}" text-anchor="middle" font-family="${displayFont}" font-size="${subtitleFont}" fill="${escapeXml(palette.textMuted)}">${subtitle}</text>`,
+      `<text x="${cx}" y="${titleY + Math.round(subtitleFont * 1.32)}" text-anchor="middle" font-family="${displayFont}" font-size="${subtitleFont}" fill="${escapeXml(palette.textMuted)}">${subtitle}</text>`,
     );
   }
 
-  // Stats row
-  const statsY = Math.round(h * 0.68);
+  // Reserve enough footer room for wrapped multi-line recipe credit
+  const footerBottomY = h - pad - Math.round(creditFont * 0.85);
+  const creditStartY = footerBottomY - Math.max(0, creditLines.length - 1) * creditLineHeight;
+  const metaY =
+    creditLines.length > 0
+      ? creditStartY - Math.round(smallFont * 1.35)
+      : h - pad - Math.round(smallFont * 1.1);
+
+  // Stats row positioned above tasting notes & footer
+  const statsY = Math.min(
+    Math.round(h * 0.64),
+    metaY - Math.round(baseFont * 4.9) - Math.max(0, creditBlockHeight - creditLineHeight),
+  );
   if (stats.length > 0) {
     const gap = Math.round(innerW * 0.02);
     const statRowW = Math.round(innerW * 0.86);
     const boxW = Math.floor((statRowW - gap * (stats.length - 1)) / stats.length);
-    const boxH = Math.round(baseFont * 2.55);
+    const boxH = Math.round(baseFont * 2.5);
     const startX = Math.round(cx - statRowW / 2);
 
     stats.forEach((stat, idx) => {
@@ -209,27 +245,27 @@ export function renderLabelSvg(draft: LabelDraft, palette: LabelPalette): string
   }
 
   // Tasting notes
-  const notesStartY = statsY + Math.round(baseFont * 3.5);
+  const notesStartY = statsY + Math.round(baseFont * 3.35);
   notesLines.forEach((line, idx) => {
-    parts.push(
-      `<text x="${cx}" y="${notesStartY + idx * Math.round(smallFont * 1.35)}" text-anchor="middle" font-family="${displayFont}" font-size="${smallFont}" fill="${escapeXml(palette.textMuted)}">${escapeXml(line)}</text>`,
-    );
+    const lineY = notesStartY + idx * Math.round(smallFont * 1.32);
+    if (lineY < metaY - Math.round(smallFont * 0.9)) {
+      parts.push(
+        `<text x="${cx}" y="${lineY}" text-anchor="middle" font-family="${displayFont}" font-size="${smallFont}" fill="${escapeXml(palette.textMuted)}">${escapeXml(line)}</text>`,
+      );
+    }
   });
 
-  // Footer (volume + packaged date + immutable recipe credit)
-  const footerBaseY = creditLine
-    ? h - pad - Math.round(creditFont * 2.4)
-    : h - pad - Math.round(smallFont * 1.1);
+  // Footer (volume + packaged date + full wrapped recipe credit)
   if (metaLine) {
     parts.push(
-      `<text x="${cx}" y="${footerBaseY}" text-anchor="middle" font-family="${fontSans}" font-size="${Math.round(smallFont * 0.9)}" font-weight="700" letter-spacing="2" fill="${escapeXml(palette.text)}">${metaLine}</text>`,
+      `<text x="${cx}" y="${metaY}" text-anchor="middle" font-family="${fontSans}" font-size="${Math.round(smallFont * 0.9)}" font-weight="700" letter-spacing="2" fill="${escapeXml(palette.text)}">${metaLine}</text>`,
     );
   }
-  if (creditLine) {
+  creditLines.forEach((line, idx) => {
     parts.push(
-      `<text x="${cx}" y="${h - pad - Math.round(creditFont * 0.75)}" text-anchor="middle" font-family="${fontSans}" font-size="${creditFont}" fill="${escapeXml(palette.textMuted)}">${creditLine}</text>`,
+      `<text x="${cx}" y="${creditStartY + idx * creditLineHeight}" text-anchor="middle" font-family="${fontSans}" font-size="${creditFont}" fill="${escapeXml(palette.textMuted)}">${escapeXml(line)}</text>`,
     );
-  }
+  });
 
   parts.push("</svg>");
   return parts.join("\n");
@@ -254,16 +290,78 @@ function concatBytes(chunks: readonly Uint8Array[]): Uint8Array {
   return out;
 }
 
-function escapePdfText(value: string): string {
-  // Type1 standard Helvetica accepts ASCII; replace common punctuation gracefully.
-  const normalized = value
-    .replaceAll("·", "-")
-    .replaceAll("—", "-")
-    .replaceAll("–", "-")
-    .replaceAll("…", "...")
-    .replaceAll("×", "x")
-    .replace(/[^\x20-\x7e]/g, " ");
-  return normalized.replaceAll("\\", "\\\\").replaceAll("(", "\\(").replaceAll(")", "\\)");
+// WinAnsiEncoding (Windows-1252) codepoints in 0x80..0x9F.
+const WINANSI_EXTRA: Record<number, number> = {
+  8364: 0x80, // €
+  8218: 0x82, // ‚
+  402: 0x83, // ƒ
+  8222: 0x84, // „
+  8230: 0x85, // …
+  8224: 0x86, // †
+  8225: 0x87, // ‡
+  710: 0x88, // ˆ
+  8240: 0x89, // ‰
+  352: 0x8a, // Š
+  8249: 0x8b, // ‹
+  338: 0x8c, // Œ
+  381: 0x8e, // Ž
+  8216: 0x91, // ‘
+  8217: 0x92, // ’
+  8220: 0x93, // “
+  8221: 0x94, // ”
+  8226: 0x95, // •
+  8211: 0x96, // –
+  8212: 0x97, // —
+  732: 0x98, // ˜
+  8482: 0x99, // ™
+  353: 0x9a, // š
+  8250: 0x9b, // ›
+  339: 0x9c, // œ
+  382: 0x9e, // ž
+  376: 0x9f, // Ÿ
+};
+
+/**
+ * Encodes Unicode text into a PDF literal string for Type1 fonts configured with
+ * `/Encoding /WinAnsiEncoding`, preserving Latin-1 accented characters (`É`, `ü`, `ö`,
+ * `ñ`, `ç`, `–`, `—`, `·`, `×`, etc.) using standard PDF octal escapes.
+ */
+export function encodePdfWinAnsi(value: string): string {
+  const nfc = value.normalize("NFC");
+  let out = "";
+  for (const ch of nfc) {
+    const code = ch.codePointAt(0) ?? 0x20;
+    let byte: number | undefined;
+    if (code >= 0x20 && code <= 0x7e) {
+      if (ch === "\\" || ch === "(" || ch === ")") {
+        out += `\\${ch}`;
+      } else {
+        out += ch;
+      }
+      continue;
+    }
+    if (code >= 0xa0 && code <= 0xff) {
+      byte = code;
+    } else {
+      byte = WINANSI_EXTRA[code];
+    }
+    if (byte !== undefined) {
+      out += `\\${byte.toString(8).padStart(3, "0")}`;
+    } else {
+      // Fallback for non-WinAnsi scripts: strip diacritics if Latin-extended, otherwise '?'
+      const stripped = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      if (
+        stripped.length === 1 &&
+        stripped.charCodeAt(0) >= 0x20 &&
+        stripped.charCodeAt(0) <= 0x7e
+      ) {
+        out += stripped;
+      } else {
+        out += "?";
+      }
+    }
+  }
+  return out;
 }
 
 function hexToPdfRgb(hex: string): string {
@@ -293,7 +391,7 @@ function assemblePdf(objects: readonly Uint8Array[]): Uint8Array {
   });
 
   const xrefStart = cursor;
-  const xrefLines = [`xref`, `0 ${objects.length + 1}`, `0000000000 65535 f `];
+  const xrefLines = ["xref", `0 ${objects.length + 1}`, "0000000000 65535 f "];
   for (let i = 1; i < offsets.length; i += 1) {
     xrefLines.push(`${String(offsets[i]).padStart(10, "0")} 00000 n `);
   }
@@ -346,8 +444,9 @@ export function buildPrintPdfFromJpeg(
 }
 
 /**
- * Pure TypeScript vector PDF 1.4 builder at exact physical mm dimensions.
- * Used on native platforms or whenever HTML5 canvas rasterization is unavailable.
+ * Pure TypeScript vector PDF 1.4 builder at exact physical mm dimensions, using
+ * `/WinAnsiEncoding` so Latin-1 accented characters render cleanly and wrapping full
+ * recipe attribution across multiple lines without truncation.
  */
 export function buildVectorLabelPdf(draft: LabelDraft, palette: LabelPalette): Uint8Array {
   const size = getLabelSize(draft.sizeId);
@@ -358,21 +457,27 @@ export function buildVectorLabelPdf(draft: LabelDraft, palette: LabelPalette): U
   const statsLine = stats.map((s) => `${s.label}: ${s.value}`).join("   |   ");
   const metaLine = [draft.volumeLabel.trim(), draft.packagedDate.trim()]
     .filter(Boolean)
-    .join("  -  ");
-  const creditLine = draft.credit ? formatCreditLine(draft.credit) : null;
+    .join("  ·  ");
 
   const titleSize = Math.max(14, Math.min(26, Math.round(Math.min(wPt, hPt) * 0.085)));
   const bodySize = Math.max(9, Math.min(13, Math.round(Math.min(wPt, hPt) * 0.04)));
   const smallSize = Math.max(7.5, Math.min(10, Math.round(bodySize * 0.82)));
+  const creditFontSize = Math.max(6.5, smallSize - 1);
+  const creditLeading = creditFontSize * 1.32;
+
+  const usableWidthPt = wPt - (pad + 14) * 2;
+  const creditCharsPerLine = Math.max(24, Math.floor(usableWidthPt / (creditFontSize * 0.54)));
+  // Never truncate recipe attribution.
+  const creditLines = draft.credit
+    ? wrapLines(formatCreditLine(draft.credit), creditCharsPerLine)
+    : [];
 
   const cmds: string[] = [
-    // Background fill
     `${hexToPdfRgb(palette.background)} rg`,
     `0 0 ${wPt.toFixed(2)} ${hPt.toFixed(2)} re f`,
-    // Surface frame
     `${hexToPdfRgb(palette.surface)} rg`,
     `${hexToPdfRgb(palette.accent)} RG`,
-    `2 w`,
+    "2 w",
     `${pad.toFixed(2)} ${pad.toFixed(2)} ${(wPt - pad * 2).toFixed(2)} ${(hPt - pad * 2).toFixed(2)} re B`,
   ];
 
@@ -398,7 +503,7 @@ export function buildVectorLabelPdf(draft: LabelDraft, palette: LabelPalette): U
       `${rgb} rg`,
       `/${bold ? "F2" : "F1"} ${fontSize.toFixed(1)} Tf`,
       `${x.toFixed(2)} ${y.toFixed(2)} Td`,
-      `(${escapePdfText(text)}) Tj`,
+      `(${encodePdfWinAnsi(text)}) Tj`,
       "ET",
     );
   };
@@ -409,7 +514,7 @@ export function buildVectorLabelPdf(draft: LabelDraft, palette: LabelPalette): U
       ? hexToPdfRgb(palette.accentText)
       : hexToPdfRgb(palette.accent);
   drawText(
-    `${(draft.producer || "HOMEBREWED").toUpperCase()}  -  ${BEVERAGE_LABELS[draft.beverage].toUpperCase()}`,
+    `${(draft.producer || "HOMEBREWED").toUpperCase()}  ·  ${BEVERAGE_LABELS[draft.beverage].toUpperCase()}`,
     left,
     hPt - pad - smallSize * 1.9,
     smallSize,
@@ -419,7 +524,7 @@ export function buildVectorLabelPdf(draft: LabelDraft, palette: LabelPalette): U
   drawText(
     truncate(draft.title || "Untitled Brew", 36),
     left,
-    hPt * 0.62,
+    hPt * 0.64,
     titleSize,
     hexToPdfRgb(palette.text),
     true,
@@ -428,45 +533,48 @@ export function buildVectorLabelPdf(draft: LabelDraft, palette: LabelPalette): U
     drawText(
       truncate(draft.subtitle, 56),
       left,
-      hPt * 0.62 - titleSize * 1.15,
+      hPt * 0.64 - titleSize * 1.15,
       bodySize,
       hexToPdfRgb(palette.textMuted),
       false,
     );
   }
+
+  const creditBottomY = pad + creditFontSize * 1.1;
+  const creditTopY = creditBottomY + Math.max(0, creditLines.length - 1) * creditLeading;
+  const metaY =
+    creditLines.length > 0 ? creditTopY + creditLeading + smallSize * 0.6 : pad + smallSize * 1.4;
+
   if (statsLine) {
-    drawText(statsLine, left, hPt * 0.36, bodySize, hexToPdfRgb(palette.text), true);
-  }
-  if (draft.tastingNotes.trim()) {
     drawText(
-      truncate(draft.tastingNotes, 72),
+      statsLine,
       left,
-      hPt * 0.25,
-      smallSize,
-      hexToPdfRgb(palette.textMuted),
-      false,
-    );
-  }
-  if (metaLine) {
-    drawText(
-      metaLine,
-      left,
-      pad + (creditLine ? smallSize * 2.6 : smallSize * 1.4),
-      smallSize,
+      Math.max(metaY + smallSize * 3.1, hPt * 0.4),
+      bodySize,
       hexToPdfRgb(palette.text),
       true,
     );
   }
-  if (creditLine) {
-    drawText(
-      truncate(creditLine, 84),
-      left,
-      pad + smallSize * 1.1,
-      Math.max(7, smallSize - 1),
-      hexToPdfRgb(palette.textMuted),
-      false,
-    );
+  if (draft.tastingNotes.trim()) {
+    const notesY = Math.max(metaY + smallSize * 1.6, hPt * 0.29);
+    if (notesY < hPt * 0.5) {
+      drawText(
+        truncate(draft.tastingNotes, 72),
+        left,
+        notesY,
+        smallSize,
+        hexToPdfRgb(palette.textMuted),
+        false,
+      );
+    }
   }
+  if (metaLine) {
+    drawText(metaLine, left, metaY, smallSize, hexToPdfRgb(palette.text), true);
+  }
+  creditLines.forEach((line, idx) => {
+    const y = creditTopY - idx * creditLeading;
+    drawText(line, left, y, creditFontSize, hexToPdfRgb(palette.textMuted), false);
+  });
 
   const streamBytes = encodeAscii(`${cmds.join("\n")}\n`);
   const obj1 = encodeAscii("<< /Type /Catalog /Pages 2 0 R >>");
@@ -474,8 +582,12 @@ export function buildVectorLabelPdf(draft: LabelDraft, palette: LabelPalette): U
   const obj3 = encodeAscii(
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt.toFixed(2)} ${hPt.toFixed(2)}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
   );
-  const obj4 = encodeAscii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
-  const obj5 = encodeAscii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+  const obj4 = encodeAscii(
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+  );
+  const obj5 = encodeAscii(
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+  );
   const obj6 = concatBytes([
     encodeAscii(`<< /Length ${streamBytes.byteLength} >>\nstream\n`),
     streamBytes,
@@ -495,6 +607,14 @@ function triggerWebDownload(blob: Blob, filename: string): void {
   link.click();
   document.body.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function bytesToBlob(bytes: Uint8Array, mimeType: string): Blob {
+  const copy = bytes.buffer.slice(
+    bytes.byteOffset,
+    bytes.byteOffset + bytes.byteLength,
+  ) as ArrayBuffer;
+  return new Blob([copy], { type: mimeType });
 }
 
 async function rasterizeSvgOnWeb(
@@ -540,6 +660,61 @@ async function rasterizeSvgOnWeb(
   }
 }
 
+export interface NativeFileShareAdapter {
+  writeCacheFile(filename: string, bytes: Uint8Array): Promise<string>;
+  isSharingAvailable(): Promise<boolean>;
+  shareFile(
+    uri: string,
+    opts: { mimeType: string; uti: string; dialogTitle: string },
+  ): Promise<void>;
+}
+
+const defaultNativeShareAdapter: NativeFileShareAdapter = {
+  async writeCacheFile(filename: string, bytes: Uint8Array): Promise<string> {
+    const { File, Paths } = await import("expo-file-system");
+    const target = new File(Paths.cache, filename);
+    target.write(bytes);
+    return target.uri;
+  },
+  async isSharingAvailable(): Promise<boolean> {
+    const Sharing = await import("expo-sharing");
+    return Sharing.isAvailableAsync();
+  },
+  async shareFile(
+    uri: string,
+    opts: { mimeType: string; uti: string; dialogTitle: string },
+  ): Promise<void> {
+    const Sharing = await import("expo-sharing");
+    await Sharing.shareAsync(uri, {
+      mimeType: opts.mimeType,
+      UTI: opts.uti,
+      dialogTitle: opts.dialogTitle,
+    });
+  },
+};
+
+/**
+ * Writes binary export bytes to a real local cache file and opens the native file
+ * share sheet via `expo-sharing` (supported on both iOS and Android).
+ */
+export async function shareNativeBinaryFile(
+  filename: string,
+  bytes: Uint8Array,
+  opts: { mimeType: string; uti: string },
+  adapter: NativeFileShareAdapter = defaultNativeShareAdapter,
+): Promise<void> {
+  const available = await adapter.isSharingAvailable();
+  if (!available) {
+    throw new Error("Native file sharing is not available on this device.");
+  }
+  const uri = await adapter.writeCacheFile(filename, bytes);
+  await adapter.shareFile(uri, {
+    mimeType: opts.mimeType,
+    uti: opts.uti,
+    dialogTitle: filename,
+  });
+}
+
 export interface LabelExportResult {
   filename: string;
   widthPx: number;
@@ -552,30 +727,31 @@ export interface LabelExportResult {
 export async function exportLabelPng(
   draft: LabelDraft,
   palette: LabelPalette,
+  nativeShareAdapter: NativeFileShareAdapter = defaultNativeShareAdapter,
 ): Promise<LabelExportResult> {
   const size = getLabelSize(draft.sizeId);
   const widthPx = mmToPixels(size.widthMm, PRINT_DPI);
   const heightPx = mmToPixels(size.heightMm, PRINT_DPI);
   const filename = `${labelFilenameSlug(draft.title)}-${size.id}.png`;
-  const svg = renderLabelSvg(draft, palette);
+
+  let pngBytes: Uint8Array | null = null;
+  if (Platform.OS === "web" && typeof document !== "undefined") {
+    const svg = renderLabelSvg(draft, palette);
+    const canvasBlob = await rasterizeSvgOnWeb(svg, widthPx, heightPx, "image/png");
+    if (canvasBlob) {
+      const rawBytes = new Uint8Array(await canvasBlob.arrayBuffer());
+      // Inject explicit 300-DPI pHYs chunk so print apps recover exact physical dimensions.
+      pngBytes = injectPngDpi(rawBytes, PRINT_DPI);
+    }
+  }
+  if (!pngBytes) {
+    pngBytes = renderLabelPngBytes(draft, palette, PRINT_DPI);
+  }
 
   if (Platform.OS === "web" && typeof document !== "undefined") {
-    const pngBlob = await rasterizeSvgOnWeb(svg, widthPx, heightPx, "image/png");
-    if (pngBlob) {
-      triggerWebDownload(pngBlob, filename);
-      return {
-        filename,
-        widthPx,
-        heightPx,
-        widthMm: size.widthMm,
-        heightMm: size.heightMm,
-        method: "download",
-      };
-    }
-    const svgFilename = `${labelFilenameSlug(draft.title)}-${size.id}.svg`;
-    triggerWebDownload(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), svgFilename);
+    triggerWebDownload(bytesToBlob(pngBytes, "image/png"), filename);
     return {
-      filename: svgFilename,
+      filename,
       widthPx,
       heightPx,
       widthMm: size.widthMm,
@@ -584,10 +760,12 @@ export async function exportLabelPng(
     };
   }
 
-  await Share.share({
-    title: filename,
-    message: svg,
-  });
+  await shareNativeBinaryFile(
+    filename,
+    pngBytes,
+    { mimeType: "image/png", uti: "public.png" },
+    nativeShareAdapter,
+  );
   return {
     filename,
     widthPx,
@@ -601,6 +779,7 @@ export async function exportLabelPng(
 export async function exportLabelPdf(
   draft: LabelDraft,
   palette: LabelPalette,
+  nativeShareAdapter: NativeFileShareAdapter = defaultNativeShareAdapter,
 ): Promise<LabelExportResult> {
   const size = getLabelSize(draft.sizeId);
   const widthPx = mmToPixels(size.widthMm, PRINT_DPI);
@@ -621,11 +800,7 @@ export async function exportLabelPdf(
   }
 
   if (Platform.OS === "web" && typeof document !== "undefined") {
-    const pdfBuffer = pdfBytes.buffer.slice(
-      pdfBytes.byteOffset,
-      pdfBytes.byteOffset + pdfBytes.byteLength,
-    ) as ArrayBuffer;
-    triggerWebDownload(new Blob([pdfBuffer], { type: "application/pdf" }), filename);
+    triggerWebDownload(bytesToBlob(pdfBytes, "application/pdf"), filename);
     return {
       filename,
       widthPx,
@@ -636,10 +811,12 @@ export async function exportLabelPdf(
     };
   }
 
-  await Share.share({
-    title: filename,
-    message: `Brew-Bruvs print-ready PDF label: ${draft.title} (${size.widthMm}x${size.heightMm} mm)`,
-  });
+  await shareNativeBinaryFile(
+    filename,
+    pdfBytes,
+    { mimeType: "application/pdf", uti: "com.adobe.pdf" },
+    nativeShareAdapter,
+  );
   return {
     filename,
     widthPx,
@@ -653,6 +830,7 @@ export async function exportLabelPdf(
 /**
  * Picks a PNG, JPEG, or WebP artwork image on web or native and validates its
  * raw file magic bytes and 5 MB limit before turning it into a data URI.
+ * Resolves `null` reliably when the user cancels the browser file dialog.
  */
 export async function pickLabelImage(): Promise<LabelArtwork | null> {
   if (Platform.OS === "web" && typeof document !== "undefined") {
@@ -660,29 +838,77 @@ export async function pickLabelImage(): Promise<LabelArtwork | null> {
       const input = document.createElement("input");
       input.type = "file";
       input.accept = "image/png,image/jpeg,image/webp";
-      input.onchange = async () => {
+      input.style.display = "none";
+      document.body.appendChild(input);
+
+      let settled = false;
+      let focusTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const cleanup = () => {
+        if (focusTimer !== null) {
+          clearTimeout(focusTimer);
+          focusTimer = null;
+        }
+        if (typeof window !== "undefined") {
+          window.removeEventListener("focus", handleWindowFocus);
+        }
+        input.remove();
+      };
+
+      const finishResolve = (value: LabelArtwork | null) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(value);
+      };
+
+      const finishReject = (err: Error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err);
+      };
+
+      const handleWindowFocus = () => {
+        // Fallback for browsers that do not fire the `cancel` event on file inputs.
+        focusTimer = setTimeout(() => {
+          if (!settled && (!input.files || input.files.length === 0)) {
+            finishResolve(null);
+          }
+        }, 300);
+      };
+
+      input.addEventListener("cancel", () => {
+        finishResolve(null);
+      });
+
+      input.addEventListener("change", async () => {
         const file = input.files?.[0];
         if (!file) {
-          resolve(null);
+          finishResolve(null);
           return;
         }
         try {
           const bytes = new Uint8Array(await file.arrayBuffer());
           const checked = validateLabelImageBytes(bytes);
           if (!checked.ok) {
-            reject(new Error(checked.error));
+            finishReject(new Error(checked.error));
             return;
           }
-          resolve({
+          finishResolve({
             dataUri: `data:${checked.mimeType};base64,${bytesToBase64(bytes)}`,
             filename: file.name || "artwork",
             mimeType: checked.mimeType,
             sizeBytes: bytes.byteLength,
           });
         } catch (err) {
-          reject(err instanceof Error ? err : new Error("Could not read selected image."));
+          finishReject(err instanceof Error ? err : new Error("Could not read selected image."));
         }
-      };
+      });
+
+      if (typeof window !== "undefined") {
+        window.addEventListener("focus", handleWindowFocus, { once: true });
+      }
       input.click();
     });
   }

@@ -46,6 +46,15 @@ export default function LabelsScreen() {
       : null;
   const producerName = batchOwnerBrewery?.name ?? currentUser.data?.displayName ?? null;
 
+  const activeBatchId = serverUrl ? selectedBatchId : null;
+  const attributionStatus: "ready" | "loading" | "error" = !activeBatchId
+    ? "ready"
+    : detailQuery.isError || recipeQuery.isError
+      ? "error"
+      : detailQuery.isSuccess && recipeQuery.isSuccess
+        ? "ready"
+        : "loading";
+
   return (
     <AppShell
       title="Label Designer"
@@ -53,13 +62,18 @@ export default function LabelsScreen() {
     >
       <LabelDesigner
         batches={batchesQuery.data ?? []}
-        selectedBatchId={selectedBatchId}
+        selectedBatchId={activeBatchId}
         onSelectBatchId={setSelectedBatchId}
         batchDetail={detailQuery.data ?? null}
         batchReadings={readingsQuery.data ?? []}
         batchStats={statsQuery.data?.stats ?? null}
         batchRecipe={recipeQuery.data ?? null}
         batchLoading={Boolean(selectedBatchId && detailQuery.isPending)}
+        attributionStatus={attributionStatus}
+        onRetryAttribution={() => {
+          void detailQuery.refetch();
+          void recipeQuery.refetch();
+        }}
         producerName={producerName}
       />
     </AppShell>

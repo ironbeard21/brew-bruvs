@@ -1,12 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { abvAlternate, abvStandard, units } from "@brew-bruvs/brew-math";
-import type { BatchDetail, Reading } from "../../api/batches";
+import { abv, units } from "@brew-bruvs/brew-math";
+import type { BatchDetail, BatchStatus, Reading } from "../../api/batches";
 import type { BatchStats } from "../../api/inventory";
 import type { RecipeDetail } from "../../api/recipes";
 import type { UnitSystem } from "../../state/units";
 import type { ThemeColors } from "../../theme";
 
 export type RecipeCredit = NonNullable<RecipeDetail["credit"]>;
+
+const PACKAGED_BATCH_STATUSES: ReadonlySet<BatchStatus> = new Set([
+  "packaged",
+  "bottled",
+  "bottle_aging",
+  "finished",
+]);
+
+/** Returns true once fermentation is complete and the batch has reached packaging. */
+export function isBatchPackaged(status: BatchStatus): boolean {
+  return PACKAGED_BATCH_STATUSES.has(status);
+}
 
 export type LabelBeverage = "beer" | "mead" | "wine" | "cider";
 export type LabelSizeId = "bottle-12oz" | "can-16oz" | "bomber-22oz" | "wine-750ml";
@@ -367,24 +379,34 @@ export function buildLabelDraftFromBatch(source: BatchLabelSource): LabelDraft {
     .filter((r): r is Reading & { gravitySg: number } => typeof r.gravitySg === "number")
     .sort((a, b) => a.takenAt.localeCompare(b.takenAt));
 
-  const recordedOg = gravityReadings[0]?.gravitySg ?? null;
-  const recordedFg =
-    gravityReadings.length >= 2
-      ? (gravityReadings[gravityReadings.length - 1]?.gravitySg ?? null)
-      : null;
+  const packaged = isBatchPackaged(batch.status);
+  const hasRecordedOgFg = packaged && gravityReadings.length >= 2;
+  const recordedOg = hasRecordedOgFg ? (gravityReadings[0]?.gravitySg ?? null) : null;
+  const recordedFg = hasRecordedOgFg
+    ? (gravityReadings[gravityReadings.length - 1]?.gravitySg ?? null)
+    : null;
 
+  // Before packaging, mid-fermentation readings are not final gravity and a reading may
+  // have been taken after pitching. Use computed batch OG stats and leave FG/ABV blank
+  // for the user to enter until the batch is packaged.
   const ogVal = recordedOg ?? stats?.og ?? null;
-  const fgVal = recordedFg ?? stats?.fg ?? null;
+  const fgVal = packaged ? (recordedFg ?? stats?.fg ?? null) : null;
 
   let abvVal: number | null = null;
-  if (ogVal !== null && fgVal !== null && ogVal >= fgVal) {
-    const computed = (ogVal > 1.07 ? abvAlternate : abvStandard)(ogVal, fgVal);
-    if (computed.ok) {
-      abvVal = computed.value;
+  if (packaged) {
+    if (recordedOg !== null && recordedFg !== null && recordedOg >= recordedFg) {
+      const computed = abv(recordedOg, recordedFg);
+      if (computed.ok) {
+        abvVal = computed.value;
+      }
+    } else if (typeof stats?.abvPct === "number") {
+      abvVal = stats.abvPct;
+    } else if (ogVal !== null && fgVal !== null && ogVal >= fgVal) {
+      const computed = abv(ogVal, fgVal);
+      if (computed.ok) {
+        abvVal = computed.value;
+      }
     }
-  }
-  if (abvVal === null && typeof stats?.abvPct === "number") {
-    abvVal = stats.abvPct;
   }
 
   const packagedRaw = batch.completedAt ?? batch.brewedAt ?? batch.createdAt;

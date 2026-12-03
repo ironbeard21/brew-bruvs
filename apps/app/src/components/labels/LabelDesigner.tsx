@@ -43,6 +43,12 @@ export interface LabelDesignerProps {
   batchStats?: BatchStats["stats"] | null;
   batchRecipe?: RecipeDetail | null;
   batchLoading?: boolean;
+  /**
+   * Tracks whether recipe attribution for a batch-backed draft has been verified.
+   * Blank / offline labels default to `"ready"`. Batch exports wait until `"ready"`.
+   */
+  attributionStatus?: "ready" | "loading" | "error";
+  onRetryAttribution?: () => void;
   producerName?: string | null;
   /** Optional custom handlers for testing or host overrides. */
   onPickArtwork?: () => Promise<LabelArtwork | null>;
@@ -77,6 +83,8 @@ export function LabelDesigner({
   batchStats = null,
   batchRecipe = null,
   batchLoading = false,
+  attributionStatus = "ready",
+  onRetryAttribution,
   producerName = null,
   onPickArtwork = pickLabelImage,
   onExportPng = exportLabelPng,
@@ -241,7 +249,10 @@ export function LabelDesigner({
     }
   };
 
+  const exportBlockedByAttribution = Boolean(selectedBatchId) && attributionStatus !== "ready";
+
   const handleExport = async (kind: "png" | "pdf") => {
+    if (exportBlockedByAttribution) return;
     setExportError(null);
     setExportNotice(null);
     setExporting(kind);
@@ -272,17 +283,41 @@ export function LabelDesigner({
           <Button
             label={exporting === "png" ? "Exporting PNG..." : "Export PNG (300 DPI)"}
             onPress={() => void handleExport("png")}
-            disabled={exporting !== null}
+            disabled={exporting !== null || exportBlockedByAttribution}
             testID="label-export-png-button"
           />
           <Button
             label={exporting === "pdf" ? "Exporting PDF..." : "Export PDF (Print-ready)"}
             variant="secondary"
             onPress={() => void handleExport("pdf")}
-            disabled={exporting !== null}
+            disabled={exporting !== null || exportBlockedByAttribution}
             testID="label-export-pdf-button"
           />
         </View>
+
+        {exportBlockedByAttribution && attributionStatus === "loading" ? (
+          <Banner
+            tone="info"
+            message="Checking recipe attribution for this batch before enabling export..."
+            testID="label-attribution-loading-banner"
+          />
+        ) : null}
+        {exportBlockedByAttribution && attributionStatus === "error" ? (
+          <View style={styles.attributionErrorBox} testID="label-attribution-error-banner">
+            <Banner
+              tone="error"
+              message="Could not verify recipe attribution for this batch. Exports stay paused until attribution loads, or switch to a blank label."
+            />
+            {onRetryAttribution ? (
+              <Button
+                label="Retry loading recipe attribution"
+                variant="secondary"
+                onPress={onRetryAttribution}
+                testID="label-retry-attribution-button"
+              />
+            ) : null}
+          </View>
+        ) : null}
 
         {exportNotice ? (
           <Banner tone="success" message={exportNotice} testID="label-export-notice" />
@@ -744,6 +779,9 @@ const createStyles = (colors: ThemeColors) =>
       flexWrap: "wrap",
       gap: spacing.sm,
       marginTop: spacing.xs,
+    },
+    attributionErrorBox: {
+      gap: spacing.xs,
     },
     creditCard: {
       backgroundColor: colors.surfaceSubtle,

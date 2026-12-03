@@ -259,7 +259,6 @@ export function LabelPreview({ draft, palette, unitSystem }: LabelPreviewProps) 
                 ) : null}
                 {creditLine ? (
                   <Text
-                    numberOfLines={2}
                     testID="label-preview-credit"
                     style={[styles.creditLine, { color: palette.textMuted }]}
                   >

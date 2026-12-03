@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { abvAlternate, abvStandard } from "@brew-bruvs/brew-math";
+import { abv } from "@brew-bruvs/brew-math";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
+import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Batch, BatchDetail, Reading } from "../src/api/batches";
 import type { RecipeDetail } from "../src/api/recipes";
@@ -9,6 +10,10 @@ import { LabelDesigner } from "../src/components/labels/LabelDesigner";
 import {
   buildPrintPdfFromJpeg,
   buildVectorLabelPdf,
+  encodePdfWinAnsi,
+  exportLabelPdf,
+  exportLabelPng,
+  type NativeFileShareAdapter,
   renderLabelSvg,
 } from "../src/components/labels/labelExport";
 import {
@@ -28,6 +33,7 @@ import {
   paletteFromTheme,
   validateLabelImageBytes,
 } from "../src/components/labels/labelModel";
+import { injectPngDpi, readPngDpi, renderLabelPngBytes } from "../src/components/labels/labelPng";
 import type { KeyValueStorage } from "../src/state/storage";
 import { ThemeProvider } from "../src/state/theme";
 import { UnitsProvider } from "../src/state/units";
@@ -176,9 +182,9 @@ describe("Label model & brew-math hydration", () => {
     expect(formatLabelDimensions(bottle, "metric")).toBe("101.6 × 88.9 mm");
   });
 
-  it("fills batch stats using brew-math (abvStandard & abvAlternate) and keeps imported recipe credit", () => {
+  it("fills packaged batch stats using brew-math abv() and keeps imported recipe credit", () => {
     const beerDraft = buildLabelDraftFromBatch({
-      batch: makeBatchDetail(),
+      batch: makeBatchDetail({ status: "packaged" }),
       readings: [
         makeReading("r1", "2026-09-01T14:00:00Z", 1.058),
         makeReading("r2", "2026-09-14T14:00:00Z", 1.012),
@@ -189,7 +195,7 @@ describe("Label model & brew-math hydration", () => {
       unitSystem: "us",
     });
 
-    const expectedBeerAbv = abvStandard(1.058, 1.012);
+    const expectedBeerAbv = abv(1.058, 1.012);
     expect(expectedBeerAbv.ok).toBe(true);
     if (expectedBeerAbv.ok) {
       expect(beerDraft.abv).toBe(`${expectedBeerAbv.value.toFixed(1)}%`);
@@ -204,9 +210,14 @@ describe("Label model & brew-math hydration", () => {
     expect(beerDraft.credit?.author).toBe("Jane Brewer");
     expect(beerDraft.credit?.site).toBe("Homebrew Archive");
 
-    // High-gravity mead (> 1.070 OG) uses abvAlternate and defaults to 750 mL wine bottle
+    // High-gravity packaged mead (> 1.070 OG) uses brew-math abv() and defaults to 750 mL bottle
     const meadDraft = buildLabelDraftFromBatch({
-      batch: makeBatchDetail({ id: "batch-mead", name: "Orange Blossom Sack", beverage: "mead" }),
+      batch: makeBatchDetail({
+        id: "batch-mead",
+        name: "Orange Blossom Sack",
+        beverage: "mead",
+        status: "bottled",
+      }),
       readings: [
         makeReading("m1", "2026-06-01T00:00:00Z", 1.115),
         makeReading("m2", "2026-08-01T00:00:00Z", 1.005),
@@ -215,7 +226,7 @@ describe("Label model & brew-math hydration", () => {
       recipe: null,
       unitSystem: "metric",
     });
-    const expectedMeadAbv = abvAlternate(1.115, 1.005);
+    const expectedMeadAbv = abv(1.115, 1.005);
     expect(expectedMeadAbv.ok).toBe(true);
     if (expectedMeadAbv.ok) {
       expect(meadDraft.abv).toBe(`${expectedMeadAbv.value.toFixed(1)}%`);
@@ -224,6 +235,24 @@ describe("Label model & brew-math hydration", () => {
     expect(meadDraft.templateId).toBe("cellar-reserve");
     expect(meadDraft.volumeLabel).toBe("750 mL");
     expect(meadDraft.tastingNotes).toBe("Batch size 18.9 L");
+  });
+
+  it("leaves FG and ABV blank for mid-fermentation batches instead of misusing partial readings", () => {
+    const midFerment = buildLabelDraftFromBatch({
+      batch: makeBatchDetail({ status: "fermenting", completedAt: null }),
+      readings: [
+        makeReading("r1", "2026-09-02T14:00:00Z", 1.051),
+        makeReading("r2", "2026-09-05T14:00:00Z", 1.032),
+      ],
+      stats: { og: 1.056, fg: 1.012, abvPct: 5.8, ibu: 35, colorSrm: 14, colorEbc: 27.6 },
+      recipe: makeRecipeDetail(),
+      unitSystem: "us",
+    });
+
+    expect(midFerment.og).toBe("1.056");
+    expect(midFerment.fg).toBe("");
+    expect(midFerment.abv).toBe("");
+    expect(midFerment.credit?.author).toBe("Jane Brewer");
   });
 
   it("validates uploaded artwork by magic bytes and 5 MB limit", () => {
@@ -316,6 +345,114 @@ describe("Label SVG & print-ready PDF exports", () => {
     expect(vectorText).toContain("Estate Pinot Noir");
     expect(vectorText).toContain("Recipe credit: by M. Vintner");
     expect(vectorText.trimEnd().endsWith("%%EOF")).toBe(true);
+  });
+
+  it("wraps long accented recipe credits across lines without truncating or mangling them in SVG and PDF", () => {
+    const palette = paletteFromTheme(getThemeById("amber-ale").colors);
+    const longCredit = {
+      author: "Lukas Müller & François Lefèvre",
+      site: "Brasserie Dupont – Écaussinnes Historic Farmhouse Brewing Archive",
+      sourceUrl: "https://dupont.example/saison-archive",
+      importedAt: null,
+      license: "CC-BY-SA-4.0",
+    };
+    const draft = {
+      ...createDefaultLabelDraft("metric", "beer"),
+      sizeId: "wine-750ml" as const,
+      title: "Saison d'Été",
+      credit: longCredit,
+    };
+
+    // SVG wraps full credit with zero truncation or ellipsis
+    const svg = renderLabelSvg(draft, palette);
+    expect(svg).not.toContain("…");
+    expect(svg).toContain("Lukas Müller");
+    expect(svg).toContain("François Lefèvre");
+    expect(svg).toContain("Brasserie Dupont");
+    expect(svg).toContain("Écaussinnes");
+    expect(svg).toContain("Historic");
+    expect(svg).toContain("Archive");
+
+    // Vector PDF uses WinAnsiEncoding and preserves accented Latin-1 bytes without truncation
+    const pdfText = bytesToAscii(buildVectorLabelPdf(draft, palette));
+    expect(pdfText).toContain("/Encoding /WinAnsiEncoding");
+    expect(pdfText).toContain(encodePdfWinAnsi("Müller"));
+    expect(pdfText).toContain(encodePdfWinAnsi("Écaussinnes"));
+    expect(pdfText).toContain(encodePdfWinAnsi("Archive"));
+    expect(pdfText).not.toContain("...");
+  });
+
+  it("encodes 300-DPI pHYs metadata in PNG exports and shares real binary PNG/PDF files on native", async () => {
+    const palette = paletteFromTheme(getThemeById("amber-ale").colors);
+    const draft = createDefaultLabelDraft("us", "beer");
+
+    // Pure-TS PNG includes valid signature + 300-DPI pHYs chunk
+    const generatedPng = renderLabelPngBytes(draft, palette, 300);
+    expect(validateLabelImageBytes(generatedPng)).toEqual({ ok: true, mimeType: "image/png" });
+    expect(readPngDpi(generatedPng)).toEqual({ xPpm: 11811, yPpm: 11811, unit: 1, dpi: 300 });
+
+    // injectPngDpi adds a 300-DPI pHYs chunk onto a minimal PNG lacking one (like raw canvas.toBlob output)
+    const minimalPngWithoutPhys = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      // IHDR (13 bytes: 1x1 RGB)
+      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+      0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xde,
+      // IEND
+      0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ]);
+    expect(readPngDpi(minimalPngWithoutPhys)).toBeNull();
+    const withDpi = injectPngDpi(minimalPngWithoutPhys, 300);
+    expect(readPngDpi(withDpi)).toEqual({ xPpm: 11811, yPpm: 11811, unit: 1, dpi: 300 });
+
+    // Native phone share flow writes real PNG & PDF binary files and passes them to expo-sharing
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+    try {
+      const writtenFiles: Array<{ filename: string; bytes: Uint8Array }> = [];
+      const sharedCalls: Array<{ uri: string; mimeType: string; uti: string }> = [];
+      const adapter: NativeFileShareAdapter = {
+        async writeCacheFile(filename, bytes) {
+          writtenFiles.push({ filename, bytes });
+          return `file:///cache/${filename}`;
+        },
+        async isSharingAvailable() {
+          return true;
+        },
+        async shareFile(uri, opts) {
+          sharedCalls.push({ uri, mimeType: opts.mimeType, uti: opts.uti });
+        },
+      };
+
+      const pngRes = await exportLabelPng(draft, palette, adapter);
+      expect(pngRes.method).toBe("share");
+      expect(writtenFiles[0]?.filename.endsWith(".png")).toBe(true);
+      expect(validateLabelImageBytes(writtenFiles[0]?.bytes ?? new Uint8Array())).toEqual({
+        ok: true,
+        mimeType: "image/png",
+      });
+      expect(readPngDpi(writtenFiles[0]?.bytes ?? new Uint8Array())?.dpi).toBe(300);
+      expect(sharedCalls[0]?.mimeType).toBe("image/png");
+
+      const pdfRes = await exportLabelPdf(draft, palette, adapter);
+      expect(pdfRes.method).toBe("share");
+      expect(writtenFiles[1]?.filename.endsWith(".pdf")).toBe(true);
+      expect(
+        bytesToAscii(writtenFiles[1]?.bytes ?? new Uint8Array()).startsWith("%PDF-1.4\n"),
+      ).toBe(true);
+      expect(sharedCalls[1]?.mimeType).toBe("application/pdf");
+
+      // Fails loudly if native sharing is unavailable
+      await expect(
+        exportLabelPdf(draft, palette, {
+          ...adapter,
+          async isSharingAvailable() {
+            return false;
+          },
+        }),
+      ).rejects.toThrow(/not available/i);
+    } finally {
+      Object.defineProperty(Platform, "OS", { value: originalOS, configurable: true });
+    }
   });
 });
 
@@ -451,6 +588,65 @@ describe("LabelDesigner UI", () => {
       expect(screen.getByTestId("label-preview-title").textContent).toBe("Orchard Crisp #2");
       expect(screen.queryByTestId("label-credit-locked-banner")).toBeNull();
     });
+  });
+
+  it("blocks batch label exports while recipe attribution is loading or failed, while keeping blank labels exportable", () => {
+    const batchA = makeBatchDetail({ id: "batch-a" });
+    const onRetry = vi.fn();
+
+    const { rerender } = render(
+      <ThemeProvider storage={createMemoryStorage()}>
+        <UnitsProvider storage={createMemoryStorage()}>
+          <LabelDesigner
+            batches={[batchA]}
+            selectedBatchId="batch-a"
+            batchDetail={batchA}
+            attributionStatus="loading"
+          />
+        </UnitsProvider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByTestId("label-attribution-loading-banner")).toBeTruthy();
+    expect(screen.getByTestId("label-export-png-button").getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    expect(screen.getByTestId("label-export-pdf-button").getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+
+    rerender(
+      <ThemeProvider storage={createMemoryStorage()}>
+        <UnitsProvider storage={createMemoryStorage()}>
+          <LabelDesigner
+            batches={[batchA]}
+            selectedBatchId="batch-a"
+            batchDetail={batchA}
+            attributionStatus="error"
+            onRetryAttribution={onRetry}
+          />
+        </UnitsProvider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByTestId("label-attribution-error-banner")).toBeTruthy();
+    expect(screen.getByTestId("label-export-png-button").getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    fireEvent.click(screen.getByTestId("label-retry-attribution-button"));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    // Clearing to a blank offline label enables export immediately
+    rerender(
+      <ThemeProvider storage={createMemoryStorage()}>
+        <UnitsProvider storage={createMemoryStorage()}>
+          <LabelDesigner batches={[batchA]} selectedBatchId={null} attributionStatus="ready" />
+        </UnitsProvider>
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId("label-export-png-button").getAttribute("aria-disabled")).not.toBe(
+      "true",
+    );
   });
 
   it("surfaces a clear error banner when an invalid artwork file is chosen", async () => {
