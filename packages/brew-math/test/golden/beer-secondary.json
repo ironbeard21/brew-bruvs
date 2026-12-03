@@ -1,0 +1,531 @@
+{
+  "dryHop": [
+    {
+      "args": [19, 6],
+      "expected": {
+        "grams": 114,
+        "band": "standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L; 6 g/L x 19 L = 114 g"
+    },
+    {
+      "args": [20, 5],
+      "expected": {
+        "grams": 100,
+        "band": "standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [20, 8],
+      "expected": {
+        "grams": 160,
+        "band": "standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [23, 2.5],
+      "expected": {
+        "grams": 57.5,
+        "band": "below-standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [1000, 22],
+      "expected": {
+        "grams": 22000,
+        "band": "above-standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [0.1, 30],
+      "expected": {
+        "grams": 3.0,
+        "band": "above-standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [19, 0],
+      "expected": {
+        "grams": 0,
+        "band": "below-standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    }
+  ],
+  "dryHopRate": [
+    {
+      "args": [141.747615625, 18.92705892],
+      "expected": {
+        "rateGPerL": 7.48915170730604,
+        "band": "standard"
+      },
+      "tolerance": 1e-9,
+      "source": "1 oz/gal = 28.349523125 g / 3.785411784 L (NIST SP 811)"
+    },
+    {
+      "args": [100, 20],
+      "expected": {
+        "rateGPerL": 5.0,
+        "band": "standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [160, 20],
+      "expected": {
+        "rateGPerL": 8.0,
+        "band": "standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [200, 20],
+      "expected": {
+        "rateGPerL": 10.0,
+        "band": "above-standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [0, 10],
+      "expected": {
+        "rateGPerL": 0.0,
+        "band": "below-standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [2200, 100],
+      "expected": {
+        "rateGPerL": 22.0,
+        "band": "above-standard"
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    }
+  ],
+  "dryHopStandardRange": [
+    {
+      "args": [19],
+      "expected": {
+        "minGrams": 95,
+        "maxGrams": 152
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [20],
+      "expected": {
+        "minGrams": 100,
+        "maxGrams": 160
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [0.1],
+      "expected": {
+        "minGrams": 0.5,
+        "maxGrams": 0.8
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [100],
+      "expected": {
+        "minGrams": 500,
+        "maxGrams": 800
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    },
+    {
+      "args": [1000],
+      "expected": {
+        "minGrams": 5000,
+        "maxGrams": 8000
+      },
+      "tolerance": 1e-9,
+      "source": "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+    }
+  ],
+  "fruitAddition": [
+    {
+      "args": [
+        {
+          "volumeL": 3.785411784,
+          "fruitKg": 4.5359237,
+          "sugarFraction": 0.1,
+          "currentSg": 1.01
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.45359237,
+        "sgRise": 0.046,
+        "sgAfter": 1.056,
+        "abvIncrease": 6.0375
+      },
+      "tolerance": 1e-9,
+      "source": "worked example: 1 lb sucrose-equivalent in 1 US gal adds 46 points (SUCROSE_PPG)"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "fruitKg": 2,
+          "sugarFraction": 0.044199999999999996,
+          "currentSg": 1.012
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.08839999999999999,
+        "sgRise": 0.0017860922454574425,
+        "sgAfter": 1.0137860922454573,
+        "abvIncrease": 0.23442460721628933
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 167755 (raspberry): total sugars 4.42 g/100 g"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 20,
+          "fruitKg": 4,
+          "sugarFraction": 0.0849,
+          "currentSg": 1.01
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.3396,
+        "sgRise": 0.00651842850938326,
+        "sgAfter": 1.0165184285093833,
+        "abvIncrease": 0.8555437418565529
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 173954 (cherry-sour): total sugars 8.49 g/100 g"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 23,
+          "fruitKg": 3,
+          "sugarFraction": 0.1282,
+          "currentSg": 1.008
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.38460000000000005,
+        "sgRise": 0.00641928510449327,
+        "sgAfter": 1.0144192851044933,
+        "abvIncrease": 0.8425311699647418
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 171719 (cherry-sweet): total sugars 12.82 g/100 g"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "fruitKg": 2.5,
+          "sugarFraction": 0.0839,
+          "currentSg": 1.014
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.20975,
+        "sgRise": 0.004237928150279395,
+        "sgAfter": 1.0182379281502794,
+        "abvIncrease": 0.5562280697241706
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 169928 (peach): total sugars 8.39 g/100 g"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 10,
+          "fruitKg": 1,
+          "sugarFraction": 0.1366,
+          "currentSg": 0.998
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.1366,
+        "sgRise": 0.005243918341470867,
+        "sgAfter": 1.003243918341471,
+        "abvIncrease": 0.6882642823180514
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 169910 (mango): total sugars 13.66 g/100 g"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 0.1,
+          "fruitKg": 0.05,
+          "sugarFraction": 0.09960000000000001,
+          "currentSg": 1.0
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.004980000000000001,
+        "sgRise": 0.019117652518685888,
+        "sgAfter": 1.0191176525186858,
+        "abvIncrease": 2.509191893077523
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 171711 (blueberry): total sugars 9.96 g/100 g"
+    }
+  ],
+  "backsweeten": [
+    {
+      "args": [
+        {
+          "volumeL": 3.785411784,
+          "currentSg": 1.01,
+          "targetSg": 1.051,
+          "sweetener": "lactose"
+        }
+      ],
+      "expected": {
+        "kg": 0.45359237,
+        "fermentable": false
+      },
+      "tolerance": 1e-9,
+      "source": "worked example: 1 lb lactose at 41 PPG (Brewer's Friend / Beer Maverick tables) in 1 US gal adds 41 points"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "currentSg": 1.008,
+          "targetSg": 1.016,
+          "sweetener": "lactose"
+        }
+      ],
+      "expected": {
+        "kg": 0.4442345598089831,
+        "fermentable": false
+      },
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 20,
+          "currentSg": 1.01,
+          "targetSg": 1.015,
+          "sweetener": "maltodextrin"
+        }
+      ],
+      "expected": {
+        "kg": 0.30724724953049765,
+        "fermentable": false
+      },
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 23,
+          "currentSg": 1.004,
+          "targetSg": 1.012,
+          "sweetener": "sucrose"
+        }
+      ],
+      "expected": {
+        "kg": 0.479305709267587,
+        "fermentable": true
+      },
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "currentSg": 1.008,
+          "targetSg": 1.014,
+          "sweetener": "sucrose",
+          "abvPct": 6,
+          "freeSo2Ppm": 50
+        }
+      ],
+      "expected": {
+        "kg": 0.29696114595926587,
+        "fermentable": true,
+        "sorbateGrams": 6.3635512351734596,
+        "metabisulfiteGrams": 1.6493055555555556
+      },
+      "tolerance": 1e-9,
+      "source": "sorbate from the home-winemaking sorbic acid table (as potassiumSorbate); 57.6% SO2 metabisulfite"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "currentSg": 1.008,
+          "targetSg": 1.014,
+          "sweetener": "lactose",
+          "abvPct": 6,
+          "freeSo2Ppm": 50
+        }
+      ],
+      "expected": {
+        "kg": 0.3331759198567373,
+        "fermentable": false
+      },
+      "tolerance": 1e-9,
+      "source": "unfermentable: no stabilizer returned"
+    }
+  ],
+  "abvAfterSecondary": [
+    {
+      "args": [
+        {
+          "og": 1.05,
+          "sgRise": 0.005,
+          "finalSg": 1.01
+        }
+      ],
+      "expected": {
+        "effectiveOg": 1.055,
+        "abv": 5.90625
+      },
+      "tolerance": 1e-9,
+      "source": "worked example: (1.050 + 0.005 - 1.010) x 131.25"
+    },
+    {
+      "args": [
+        {
+          "og": 1.06,
+          "sgRise": 0.01,
+          "finalSg": 1.012,
+          "formula": "standard"
+        }
+      ],
+      "expected": {
+        "effectiveOg": 1.07,
+        "abv": 7.612500000000007
+      },
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    },
+    {
+      "args": [
+        {
+          "og": 1.09,
+          "sgRise": 0.012,
+          "finalSg": 1.018,
+          "formula": "alternate"
+        }
+      ],
+      "expected": {
+        "effectiveOg": 1.102,
+        "abv": 12.174804645539927
+      },
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    },
+    {
+      "args": [
+        {
+          "og": 1.04,
+          "sgRise": 0,
+          "finalSg": 1.008,
+          "formula": "standard"
+        }
+      ],
+      "expected": {
+        "effectiveOg": 1.04,
+        "abv": 4.200000000000004
+      },
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    },
+    {
+      "args": [
+        {
+          "og": 1.1,
+          "sgRise": 0.02,
+          "finalSg": 1.02,
+          "formula": "alternate"
+        }
+      ],
+      "expected": {
+        "effectiveOg": 1.12,
+        "abv": 14.921375968619628
+      },
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    },
+    {
+      "args": [
+        {
+          "og": 1.05,
+          "sgRise": 0.003,
+          "finalSg": 0.998,
+          "formula": "standard"
+        }
+      ],
+      "expected": {
+        "effectiveOg": 1.053,
+        "abv": 7.218749999999992
+      },
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    }
+  ],
+  "doseForVolume": [
+    {
+      "args": [2, 19],
+      "expected": 38,
+      "tolerance": 1e-9,
+      "source": "Machado et al. 2023, Foods 12:1237 (CC BY 4.0): oak chips at 2 g/L; 2 g/L x 19 L"
+    },
+    {
+      "args": [0.5, 20],
+      "expected": 10.0,
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    },
+    {
+      "args": [1, 23],
+      "expected": 23,
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    },
+    {
+      "args": [0, 10],
+      "expected": 0,
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    },
+    {
+      "args": [3, 0.1],
+      "expected": 0.30000000000000004,
+      "tolerance": 1e-9,
+      "source": "independent Python implementation of the published formula (test/golden/generate.py)"
+    }
+  ]
+}

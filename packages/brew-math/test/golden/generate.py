@@ -322,6 +322,65 @@ mead["potassiumSorbate"] = (
 )
 write("mead-wine", mead)
 
+# ---------------------------------------------------------------- beer secondary
+# Dry-hop standard range 500-800 g/hL (5-8 g/L): Klimczak et al., Molecules 28:6648 (2023), CC BY 4.0.
+KLIMCZAK = "Klimczak et al. 2023, Molecules 28:6648 (CC BY 4.0): standard dry-hop dose 500-800 g/hL = 5-8 g/L"
+def hop_band(r): return "below-standard" if r < 5 else ("above-standard" if r > 8 else "standard")
+# Fruit sugars: USDA FoodData Central SR Legacy, nutrient 269 total sugars, g/100 g (public domain).
+USDA = {"raspberry": (167755, 4.42), "cherry-sour": (173954, 8.49), "cherry-sweet": (171719, 12.82),
+        "peach": (169928, 8.39), "mango": (169910, 13.66), "blueberry": (171711, 9.96)}
+def sg_rise(v, sugar_kg, ppg=46): return (sugar_kg / LB) * ppg / (1000 * v / GAL)
+def fruit(v, kg, frac, sg):
+    s = kg * frac; r = sg_rise(v, s)
+    return {"sugarKg": s, "sgRise": r, "sgAfter": sg + r, "abvIncrease": r * 131.25}
+SORBIC_FRAC = 112.13 / 150.22
+SWEET = {"sucrose": (46, True), "lactose": (41, False), "maltodextrin": (39, False)}
+def sweeten(v, a, b, kind, abv=None, so2=None):
+    ppg, ferm = SWEET[kind]
+    out = {"kg": (b - a) * 1000 * (v / GAL) / ppg * LB, "fermentable": ferm}
+    if ferm and abv is not None: out["sorbateGrams"] = (150 - 25 * (abv - 10)) * v / 1000 / SORBIC_FRAC
+    if ferm and so2 is not None: out["metabisulfiteGrams"] = so2 * v / 576
+    return out
+def after(og, rise, fin, formula="standard"):
+    e = og + rise
+    return {"effectiveOg": e, "abv": abv_alt(e, fin) if formula == "alternate" else abv_std(e, fin)}
+beer = {
+    "dryHop": [case([19, 6], {"grams": 114, "band": "standard"}, 1e-9, KLIMCZAK + "; 6 g/L x 19 L = 114 g")] +
+              [case([v, r], {"grams": r * v, "band": hop_band(r)}, 1e-9, KLIMCZAK)
+               for v, r in ((20, 5), (20, 8), (23, 2.5), (1000, 22), (0.1, 30), (19, 0))],
+    "dryHopRate": [case([28.349523125 * 5, 5 * GAL], {"rateGPerL": 28.349523125 / GAL, "band": "standard"}, 1e-9,
+                        "1 oz/gal = 28.349523125 g / 3.785411784 L (NIST SP 811)")] +
+                  [case([g, v], {"rateGPerL": g / v, "band": hop_band(g / v)}, 1e-9, KLIMCZAK)
+                   for g, v in ((100, 20), (160, 20), (200, 20), (0, 10), (2200, 100))],
+    "dryHopStandardRange": [case([v], {"minGrams": 5 * v, "maxGrams": 8 * v}, 1e-9, KLIMCZAK) for v in (19, 20, 0.1, 100, 1000)],
+    "fruitAddition": [case([{"volumeL": GAL, "fruitKg": LB / 0.1, "sugarFraction": 0.1, "currentSg": 1.010}],
+                           {"sugarKg": LB, "sgRise": 0.046, "sgAfter": 1.056, "abvIncrease": 0.046 * 131.25}, 1e-9,
+                           "worked example: 1 lb sucrose-equivalent in 1 US gal adds 46 points (SUCROSE_PPG)")] +
+                     [case([{"volumeL": v, "fruitKg": kg, "sugarFraction": USDA[f][1] / 100, "currentSg": sg}],
+                           fruit(v, kg, USDA[f][1] / 100, sg), 1e-9,
+                           f"USDA FoodData Central SR Legacy {USDA[f][0]} ({f}): total sugars {USDA[f][1]} g/100 g")
+                      for f, v, kg, sg in (("raspberry", 19, 2, 1.012), ("cherry-sour", 20, 4, 1.010), ("cherry-sweet", 23, 3, 1.008),
+                                           ("peach", 19, 2.5, 1.014), ("mango", 10, 1, 0.998), ("blueberry", 0.1, 0.05, 1.000))],
+    "backsweeten": [case([{"volumeL": GAL, "currentSg": 1.010, "targetSg": 1.051, "sweetener": "lactose"}],
+                         {"kg": LB, "fermentable": False}, 1e-9,
+                         "worked example: 1 lb lactose at 41 PPG (Brewer's Friend / Beer Maverick tables) in 1 US gal adds 41 points")] +
+                    [case([{"volumeL": v, "currentSg": a, "targetSg": b, "sweetener": k}], sweeten(v, a, b, k), 1e-9)
+                     for v, a, b, k in ((19, 1.008, 1.016, "lactose"), (20, 1.010, 1.015, "maltodextrin"), (23, 1.004, 1.012, "sucrose"))] +
+                    [case([{"volumeL": 19, "currentSg": 1.008, "targetSg": 1.014, "sweetener": "sucrose", "abvPct": 6, "freeSo2Ppm": 50}],
+                          sweeten(19, 1.008, 1.014, "sucrose", 6, 50), 1e-9,
+                          "sorbate from the home-winemaking sorbic acid table (as potassiumSorbate); 57.6% SO2 metabisulfite"),
+                     case([{"volumeL": 19, "currentSg": 1.008, "targetSg": 1.014, "sweetener": "lactose", "abvPct": 6, "freeSo2Ppm": 50}],
+                          sweeten(19, 1.008, 1.014, "lactose", 6, 50), 1e-9, "unfermentable: no stabilizer returned")],
+    "abvAfterSecondary": [case([{"og": 1.050, "sgRise": 0.005, "finalSg": 1.010}], {"effectiveOg": 1.055, "abv": 0.045 * 131.25}, 1e-9,
+                               "worked example: (1.050 + 0.005 - 1.010) x 131.25")] +
+                         [case([{"og": o, "sgRise": r, "finalSg": f, "formula": fm}], after(o, r, f, fm), 1e-9)
+                          for o, r, f, fm in ((1.060, 0.010, 1.012, "standard"), (1.090, 0.012, 1.018, "alternate"),
+                                              (1.040, 0, 1.008, "standard"), (1.100, 0.020, 1.020, "alternate"), (1.050, 0.003, 0.998, "standard"))],
+    "doseForVolume": [case([2, 19], 38, 1e-9, "Machado et al. 2023, Foods 12:1237 (CC BY 4.0): oak chips at 2 g/L; 2 g/L x 19 L")] +
+                     [case([r, v], r * v, 1e-9) for r, v in ((0.5, 20), (1, 23), (0, 10), (3, 0.1))],
+}
+write("beer-secondary", beer)
+
 # ---------------------------------------------------------------- recipe stats
 def og_est(vol, eff, ferms):
     pts = 0.0
