@@ -157,6 +157,7 @@ export const OWNED = {
   inventory_item: { table: "inventory_items", what: "Inventory item" },
   equipment_item: { table: "equipment_items", what: "Equipment item" },
   equipment_profile: { table: "equipment_profiles", what: "Equipment profile" },
+  label: { table: "labels", what: "Label" },
 } as const satisfies Record<ShareableType, { table: string; what: string }>;
 
 /** Loads any owned row, checks `action` on it (throws 404 or 403), then locks it for update. */
