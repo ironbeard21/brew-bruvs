@@ -13,39 +13,83 @@ The maintainer decided:
 - Both manual and scheduled backups are in.
 - The user's server may hold their cloud tokens. Users sharing a server must never reach each other's backups or tokens.
 - Each admin registers their own OAuth apps with the providers, following a guide.
-- Users must acknowledge that losing their passphrase and recovery key means losing their backups.
+- Users must acknowledge that losing their recovery material means losing their backups.
 
 Scheduled backups run while the user is offline, so the server must be able to write a backup without the user present. It should still never be able to read one. Apple gives servers no API to iCloud Drive; only the iOS or macOS app can write there.
+
+A backup must also outlive the server it came from: restoring after that server is lost is the main reason to have one.
 
 ## Decision
 
 **Archive format.** A backup is a standard zip, encrypted with [age](https://age-encryption.org) and named `brew-bruvs-backup-<date>.zip.age`. Inside the zip:
 
-- `manifest.json`: the format version, the server version, when it was made, and the object counts
+- `manifest.json`: the format version, the server version, when it was made, the key id it was encrypted to, and the object counts
 - one JSON file per object type, in SI units as stored
 - recipes as BeerJSON
 - uploaded images (such as labels) as files
 
-It contains everything the user owns, plus a brewery's data where the user is an Owner. It never contains passwords, sessions, device or webhook secrets, cloud tokens, AI keys or shipping addresses. Restore accepts every earlier format version.
+What it contains:
 
-**Backup keys.** Each user has an X25519 key pair, made on their device when they set up backups.
+- Everything the user owns.
+- Where the user is a brewery's Owner, that brewery's objects and the records on them, including readings and notes other members added to brewery batches. Those records name their authors by display name only.
+- Never: other users' accounts or email addresses, passwords, sessions, device or webhook secrets, cloud tokens, AI keys, or shipping addresses.
+
+Restore accepts every earlier format version.
+
+**Backup keys.** Each user has an age X25519 identity (a key pair), made on their device when they set up backups.
 
 - The server stores the public key and encrypts every archive to it. It can write backups but can't read them.
-- The private key is encrypted with the user's passphrase (age's scrypt recipient) and stored on the server, so any of the user's devices can restore with the passphrase.
-- The private key is also shown once as a recovery key to save or print.
-- Restoring decrypts on the user's device. The server never sees the private key or the passphrase.
+- When the user rotates, they get a new identity. The earlier ones are kept, because older archives were encrypted to them. A user's **key set** is every identity they have had.
 
-**The acknowledgement.** Before the first backup, the user must tick: "Keep this passphrase or recovery key if you want to recover your backups. Without them, no one, including the server admin, can restore your data." The text version and the time are recorded.
+**Recovery material.** Restoring after the server is gone needs the key set from outside the server. When backups are set up, and again after every rotation, the user must save one of these:
+
+- **The recovery file.** A plain age identity file with every identity in the key set, one per line. It opens every archive with stock `age -d -i recovery.txt`, with no passphrase. It can be printed.
+- **The passphrase bundle.** The same identity file, encrypted with the user's passphrase (age's scrypt recipient). Stock `age` opens it with the passphrase.
+
+The server may also keep a copy of the passphrase bundle, so the user can restore on a new device without carrying a file. The user can decline. While the server has the copy, someone with database access can try to guess the passphrase offline. So:
+
+- the passphrase needs a minimum strength (length and a strength estimate)
+- the scrypt work factor is set above age's default, tuned so unlocking takes about a second on a phone
+- the recovery file itself is random keys, so it can't be guessed
+
+**After a rotation, earlier recovery material only opens earlier archives.** The app shows a new recovery file and bundle, says the old ones won't open new backups, and asks for the acknowledgement again.
+
+**The acknowledgement.** Before the first backup, and after every rotation, the user must tick:
+
+> "Save your recovery file, or your passphrase bundle and its passphrase. You need one of them to restore if this server is lost. After you change your backup key, save the new one. Without them no one, including the server admin, can restore your data."
+
+The text version and the time are recorded.
+
+**Who the encryption protects against.**
+
+- **Always protected against:**
+  - other users on the server
+  - the cloud storage provider
+  - anyone who gets an archive file
+  - anyone who copies the database or a `pg_dump`
+
+  None of them can read a backup. A stored passphrase bundle can only be attacked by guessing the passphrase.
+- **An active, malicious server operator:**
+  - The web app is served by the server, so an operator who changes its code could capture a passphrase or recovery file typed into it, or the data being restored.
+  - Protection against them holds only when keys are made and restores are done in a client the server doesn't control: the Brew-Bruvs app from the App Store or Play Store, or stock `age` on the user's own computer.
+  - The web app says so on the backup and restore screens.
+  - Scheduled backups never need the private key, so an operator can't read them, only stop or delete them.
 
 **Cloud tokens.**
 
 - Each token is encrypted with AES-256-GCM under a per-user data key, with a random 96-bit nonce and the user id and provider as associated data.
-- Each data key is wrapped by the server master key.
-- The master key is a keyring from the environment, never the database (`BACKUP_KEYS=v2:<base64>,v1:<base64>`). The first key wraps; any listed key unwraps.
+- Each data key is wrapped by the server's master keyring.
+- The keyring comes from the environment, never the database: `SERVER_SECRET_KEYS=v2:<base64>,v1:<base64>`. The first key wraps; any listed key unwraps. It is general on purpose: ADR-0013 uses it for AI keys too.
+- If `SERVER_SECRET_KEYS` isn't set, the server refuses to save any secret to the database and doesn't offer cloud targets.
 - A copy of the database or of a `pg_dump` therefore holds no usable token.
 - Tokens are never logged, exported or federated. Disconnecting revokes the token at the provider.
 
-**Scopes.** Each provider is limited to the app's own folder: Google `drive.file`, Dropbox "App folder" and OneDrive `Files.ReadWrite.AppFolder`. A leaked token reaches only a folder of archives it can't decrypt.
+**Scopes.**
+
+- **Dropbox** ("App folder" access) and **OneDrive** (`Files.ReadWrite.AppFolder`): the provider enforces a single app folder.
+- **Google Drive** (`drive.file`): the token can reach only files the app created or the user opened or shared with it. Google doesn't confine it to one folder. Keeping backups in one "Brew-Bruvs" folder is the app's own rule.
+
+In every case, a leaked token reaches only archives it can't decrypt, plus, for Drive, any files the user chose to open with the app.
 
 **Where backups run.**
 
@@ -55,19 +99,18 @@ It contains everything the user owns, plus a brewery's data where the user is an
 
 **Isolation.**
 
-- Backup keys, acknowledgements, cloud connections and backup runs are visible only to their owning user.
+- Backup keys, recovery bundles, acknowledgements, cloud connections and backup runs are visible only to their owning user.
 - They are enforced by `can()` and by row-level security (ADR-0011). A brewery role grants nothing.
-- Each user has their own data key and key pair, so even a mistakenly shared archive or token row is useless to another user.
+- Each user has their own data key and key set, so even a mistakenly shared archive or token row is useless to another user.
 
 **Rotation.**
 
-- **New passphrase:** re-encrypts the private key only. Old backups still open.
+- **New passphrase:** re-encrypts the passphrase bundle only. The key set and the recovery file don't change.
 - **New key pair:**
-  - New backups use the new key.
-  - Earlier private keys are kept, encrypted under the new one, so older backups still restore.
-  - The recovery key covers all of them.
+  - New backups use the new identity.
+  - The key set grows, and the app issues a new recovery file and bundle, with the acknowledgement again.
 - **New master key:**
-  - The admin adds it at the front of `BACKUP_KEYS`.
+  - The admin adds it at the front of `SERVER_SECRET_KEYS`.
   - On start, the server re-wraps every data key onto it.
   - Once that is done, the admin removes the old key.
 - **New per-user data key:** the user's tokens are re-encrypted. They are small, so this is immediate.
@@ -80,14 +123,20 @@ It contains everything the user owns, plus a brewery's data where the user is an
 
 ## Consequences
 
-- **What's protected.** A user's backups can be read only with their passphrase or recovery key: not by other users, the server, the admin or the cloud provider.
-- **No lock-in.** Users can decrypt a backup with the free `age` tool, without Brew-Bruvs, and get a plain zip.
-- **Lost keys are final.** A lost passphrase together with a lost recovery key loses the backups for good. The acknowledgement makes that explicit.
-- **What remains.** The admin of the user's own server holds the master key, so they could use a token. That token only reaches the app folder, which holds archives they can't read. Admins already hold the user's live data, so this adds no new exposure.
-- **Work for admins.** Admins must register OAuth apps with Google, Dropbox and Microsoft to offer those targets. `docs/backups.md` walks through it, and a provider without an app isn't offered. Admins also keep `BACKUP_KEYS` safe and backed up with `.env`: without it, scheduled cloud backups stop until users reconnect.
+- **What's protected.** A user's backups can be read only with their recovery file, or with their passphrase bundle and passphrase. Other users, the cloud provider, and anyone holding an archive or a database copy can't read them. An operator who changes the web app can capture what's typed into it, so the strongest protection needs the store app or stock `age`. The backup screens say so.
+- **No lock-in, even after server loss.** Stock `age` and the latest recovery file open every archive, before or after any rotation, on a machine that never saw the server, and give a plain zip.
+- **Lost keys are final.** If a user loses both the recovery file and the passphrase bundle (or its passphrase), their backups are lost for good. The acknowledgement makes that explicit, and is asked again after every rotation.
+- **What remains.**
+  - The admin of the user's own server holds the master keyring, so they could use a token. It reaches only archives they can't read, plus any Drive files the user opened with the app.
+  - Admins already hold the user's live data, so this adds no new exposure.
+- **Work for admins.**
+  - Admins must register OAuth apps with Google, Dropbox and Microsoft to offer those targets. `docs/backups.md` walks through it, and a provider without an app isn't offered.
+  - Admins keep `SERVER_SECRET_KEYS` safe and backed up with `.env`. Without it, stored tokens can't be used, and scheduled cloud backups stop until users reconnect.
 - **iCloud.** Scheduled iCloud backups depend on the iPhone app being installed and iOS running background tasks. They need the iCloud entitlement in the EAS build.
 - **Formats are permanent.** New object types must be added to the archive format and to restore, with a version bump. Old versions must keep restoring.
 - **Tests.**
   - Parity tests prove user2 is refused every backup action on user1's data, through the API and straight against the database.
   - Golden archives from each format version must keep restoring.
+  - Archives made before and after a rotation open with stock `age`, using only the latest recovery file, and using only the passphrase bundle and its passphrase, on a clean machine with no server.
+  - Weak passphrases are refused.
   - Provider tests use recorded responses only.
