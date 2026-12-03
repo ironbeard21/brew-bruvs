@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Database schema v3. Units are SI (kg, L, °C) and specific gravity; colour is EBC.
+// Database schema v4. Units are SI (kg, L, °C) and specific gravity; colour is EBC.
 // User data uses UUIDv7 ids (Postgres 18 `uuidv7()`); catalog rows keep their seed ids.
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
+  customType,
   date,
   doublePrecision,
   index,
@@ -35,6 +37,7 @@ export const shareableType = pgEnum("shareable_type", [
   "equipment_item",
   "note",
   "equipment_profile",
+  "label",
 ]);
 export const quantityUnit = pgEnum("quantity_unit", ["kg", "l", "each"]);
 // session: web cookie · app: phone sign-in · personal: scoped API token
@@ -108,7 +111,30 @@ export const reminderKind = pgEnum("reminder_kind", [
   "ready",
   "custom",
 ]);
+// Where a backup went. device: the user's own disk or file picker (manual backups) ·
+// icloud_drive: written by the iPhone app · the rest: written by the server through a connection.
+export const backupTarget = pgEnum("backup_target", [
+  "device",
+  "icloud_drive",
+  "google_drive",
+  "dropbox",
+  "onedrive",
+]);
+// Cloud storage the server writes to with the user's token (ADR-0012). Apple has no server API.
+export const cloudProvider = pgEnum("cloud_provider", ["google_drive", "dropbox", "onedrive"]);
+export const backupRunState = pgEnum("backup_run_state", ["running", "succeeded", "failed"]);
+// ADR-0013: Anthropic's Messages API, or Chat Completions (OpenAI and local servers).
+export const aiProviderKind = pgEnum("ai_provider_kind", ["anthropic", "openai_compatible"]);
+// Whether data sent to a provider leaves the admin's network.
+export const aiLocality = pgEnum("ai_locality", ["cloud", "local"]);
+export const aiFeature = pgEnum("ai_feature", [
+  "ingredient_help",
+  "import_check",
+  "question",
+  "research",
+]);
 
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 const id = () => uuid("id").primaryKey().default(sql`uuidv7()`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () =>
@@ -205,6 +231,8 @@ export const breweries = pgTable("breweries", {
   description: text("description"),
   city: text("city"),
   state: text("state"),
+  // ADR-0013: set by an Owner; lets members send the brewery's objects to cloud AI as context.
+  cloudAiAllowed: boolean("cloud_ai_allowed").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -290,6 +318,26 @@ const catalogColumns = () => ({
 const beverages = () => beverage("beverages").array().notNull().default(sql`'{}'`);
 const aliasIndex = (table: string, t: { aliases: AnyPgColumn }) =>
   index(`${table}_aliases_idx`).using("gin", t.aliases);
+// Bulk density for weight ↔ volume. It has its own sources and licences, apart from the row's
+// (hard rule 5); null means no open value, and the app offers weight only.
+const densityColumns = () => ({
+  densityKgPerL: doublePrecision("density_kg_per_l"),
+  densitySources: text("density_sources").array().notNull().default(sql`'{}'`),
+  densityLicenses: text("density_licenses").array().notNull().default(sql`'{}'`),
+});
+const densityChecks = (
+  table: string,
+  t: { densityKgPerL: AnyPgColumn; densitySources: AnyPgColumn; densityLicenses: AnyPgColumn },
+) => [
+  check(
+    `${table}_density_range`,
+    sql`${t.densityKgPerL} > 0 AND ${t.densityKgPerL} < 'Infinity'::float8`,
+  ),
+  check(
+    `${table}_density_credited`,
+    sql`(${t.densityKgPerL} IS NULL) = (cardinality(${t.densitySources}) = 0) AND (${t.densityKgPerL} IS NULL) = (cardinality(${t.densityLicenses}) = 0)`,
+  ),
+];
 
 export const hops = pgTable(
   "hops",
@@ -332,8 +380,9 @@ export const fermentables = pgTable(
     proteinPct: doublePrecision("protein_pct"),
     moisturePct: doublePrecision("moisture_pct"),
     beverages: beverages(),
+    ...densityColumns(),
   },
-  (t) => [aliasIndex("fermentables", t)],
+  (t) => [aliasIndex("fermentables", t), ...densityChecks("fermentables", t)],
 );
 
 export const yeasts = pgTable(
@@ -366,8 +415,9 @@ export const miscs = pgTable(
     useFor: text("use_for"),
     category: text("category"),
     beverages: beverages(),
+    ...densityColumns(),
   },
-  (t) => [aliasIndex("miscs", t)],
+  (t) => [aliasIndex("miscs", t), ...densityChecks("miscs", t)],
 );
 
 export const styles = pgTable(
@@ -467,6 +517,8 @@ export const recipes = pgTable(
     }),
     // Set when the source's terms forbid reuse: the recipe can't be made public.
     publicSharingBlocked: boolean("public_sharing_blocked").notNull().default(false),
+    // ADR-0013: whoever may share it lets people it is shared with send it to cloud AI.
+    cloudAiAllowed: boolean("cloud_ai_allowed").notNull().default(false),
   },
   (t) => [...ownerChecks("recipes", t), index().on(t.forkedFromRecipeId)],
 );
@@ -517,6 +569,7 @@ export const batches = pgTable(
     batchSizeL: doublePrecision("batch_size_l"),
     brewedAt: timestamp("brewed_at", { withTimezone: true }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
+    cloudAiAllowed: boolean("cloud_ai_allowed").notNull().default(false),
   },
   (t) => [
     ...ownerChecks("batches", t),
@@ -687,8 +740,20 @@ export const notes = pgTable(
   "notes",
   {
     ...shareableColumns(),
+    // What the note is about: at most one. With none, it is about its owner (a user or brewery).
     recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "cascade" }),
     batchId: uuid("batch_id").references(() => batches.id, { onDelete: "cascade" }),
+    inventoryItemId: uuid("inventory_item_id").references(() => inventoryItems.id, {
+      onDelete: "cascade",
+    }),
+    equipmentItemId: uuid("equipment_item_id").references(() => equipmentItems.id, {
+      onDelete: "cascade",
+    }),
+    equipmentProfileId: uuid("equipment_profile_id").references(() => equipmentProfiles.id, {
+      onDelete: "cascade",
+    }),
+    // Also readable by whoever can read the subject. Always chosen when writing, never a default.
+    visibleToSubjectReaders: boolean("visible_to_subject_readers").notNull().default(false),
     kind: noteKind("kind").notNull().default("general"),
     body: text("body").notNull(),
     // Tasting notes only; each optional, out of TASTING_SCORE_MAX.
@@ -700,7 +765,14 @@ export const notes = pgTable(
   },
   (t) => [
     ...ownerChecks("notes", t),
-    check("notes_one_subject", sql`num_nonnulls(${t.recipeId}, ${t.batchId}) <= 1`),
+    check(
+      "notes_one_subject",
+      sql`num_nonnulls(${t.recipeId}, ${t.batchId}, ${t.inventoryItemId}, ${t.equipmentItemId}, ${t.equipmentProfileId}) <= 1`,
+    ),
+    check(
+      "notes_subject_readers_need_subject",
+      sql`NOT ${t.visibleToSubjectReaders} OR num_nonnulls(${t.recipeId}, ${t.batchId}, ${t.inventoryItemId}, ${t.equipmentItemId}, ${t.equipmentProfileId}) = 1`,
+    ),
     check(
       "notes_scores_only_tasting",
       sql`${t.kind} = 'tasting' OR num_nonnulls(${t.scoreAroma}, ${t.scoreAppearance}, ${t.scoreFlavor}, ${t.scoreMouthfeel}, ${t.scoreOverall}) = 0`,
@@ -715,6 +787,58 @@ export const notes = pgTable(
     ),
     index().on(t.recipeId),
     index().on(t.batchId),
+    index().on(t.inventoryItemId),
+    index().on(t.equipmentItemId),
+    index().on(t.equipmentProfileId),
+  ],
+);
+
+// ── Labels and uploads ────────────────────────────────────────────────
+
+// Images people upload (label art). Files live in the uploads volume under `storage_key`.
+export const uploads = pgTable(
+  "uploads",
+  {
+    id: id(),
+    ownerUserId: uuid("owner_user_id").references(() => users.id, { onDelete: "restrict" }),
+    ownerBreweryId: uuid("owner_brewery_id").references(() => breweries.id, {
+      onDelete: "restrict",
+    }),
+    contentType: text("content_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    // SHA-256 of the stored file, hex.
+    sha256: text("sha256").notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...ownerChecks("uploads", t),
+    check("uploads_image_type", sql`${t.contentType} IN ('image/png', 'image/jpeg', 'image/webp')`),
+    check("uploads_size_positive", sql`${t.sizeBytes} > 0`),
+    check("uploads_sha256_hex", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+  ],
+);
+
+// A bottle or can label for a batch or a recipe. Templates and sizes are defined by the app.
+export const labels = pgTable(
+  "labels",
+  {
+    ...shareableColumns(),
+    batchId: uuid("batch_id").references(() => batches.id, { onDelete: "cascade" }),
+    recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "cascade" }),
+    beverage: beverage("beverage").notNull(),
+    template: text("template").notNull(),
+    size: text("size").notNull(),
+    // The user's text, colours and overrides of the stats filled in from the batch.
+    fields: jsonb("fields").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    imageIds: uuid("image_ids").array().notNull().default(sql`'{}'`),
+  },
+  (t) => [
+    ...ownerChecks("labels", t),
+    check("labels_one_subject", sql`num_nonnulls(${t.batchId}, ${t.recipeId}) = 1`),
+    index().on(t.batchId),
+    index().on(t.recipeId),
+    index("labels_image_ids_idx").using("gin", t.imageIds),
   ],
 );
 
@@ -803,4 +927,226 @@ export const activityEvents = pgTable(
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index().on(t.breweryId, t.at.desc())],
+);
+
+// ── Backups (ADR-0012) ────────────────────────────────────────────────
+// Every row here is visible only to its user; a brewery role grants nothing.
+
+// The user's age X25519 public keys. Rotation retires the current key and adds a new one; the
+// key set is every key the user has had. The server never holds a private key.
+export const backupKeys = pgTable(
+  "backup_keys",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // The age recipient, "age1…".
+    publicKey: text("public_key").notNull(),
+    // Written into each archive's manifest, so a restore knows which identity opens it.
+    keyId: text("key_id").notNull(),
+    // The whole key set encrypted with the user's passphrase (age scrypt, armored), as issued with
+    // this key. Null when the user declined to keep it on the server.
+    passphraseBundle: text("passphrase_bundle"),
+    createdAt: createdAt(),
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("backup_keys_key_id_key").on(t.userId, t.keyId),
+    uniqueIndex("backup_keys_one_current").on(t.userId).where(sql`${t.retiredAt} IS NULL`),
+  ],
+);
+
+// The recovery acknowledgement, ticked before the first backup and after every key rotation.
+export const backupAcknowledgements = pgTable(
+  "backup_acknowledgements",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // Which wording of ADR-0012's acknowledgement the user saw.
+    textVersion: integer("text_version").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("backup_acknowledgements_version_positive", sql`${t.textVersion} > 0`),
+    index().on(t.userId, t.at),
+  ],
+);
+
+// Per-user data keys, wrapped by the server keyring (SERVER_SECRET_KEYS). Cloud tokens are
+// encrypted under them.
+export const userDataKeys = pgTable(
+  "user_data_keys",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    wrappedKey: bytea("wrapped_key").notNull(),
+    // The keyring id that wraps it ("v2"), so a master-key rotation can find and re-wrap it.
+    masterKeyId: text("master_key_id").notNull(),
+    // Set when the key that wraps it was removed from the keyring: the user must reconnect.
+    unreadableAt: timestamp("unreadable_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+  },
+  (t) => [
+    index().on(t.userId),
+    index().on(t.masterKeyId),
+    uniqueIndex("user_data_keys_one_current").on(t.userId).where(sql`${t.retiredAt} IS NULL`),
+  ],
+);
+
+// A user's OAuth connection to a cloud provider. The token is AES-256-GCM under a data key:
+// never logged, exported or federated.
+export const cloudConnections = pgTable(
+  "cloud_connections",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: cloudProvider("provider").notNull(),
+    // Nonce, ciphertext and tag of the token set (access and refresh tokens).
+    encryptedToken: bytea("encrypted_token").notNull(),
+    dataKeyId: uuid("data_key_id")
+      .notNull()
+      .references(() => userDataKeys.id, { onDelete: "restrict" }),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("cloud_connections_provider_key").on(t.userId, t.provider),
+    index().on(t.dataKeyId),
+  ],
+);
+
+export const backupRuns = pgTable(
+  "backup_runs",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    target: backupTarget("target").notNull(),
+    // For server-written targets; goes null if the user disconnects.
+    cloudConnectionId: uuid("cloud_connection_id").references(() => cloudConnections.id, {
+      onDelete: "set null",
+    }),
+    state: backupRunState("state").notNull().default("running"),
+    sizeBytes: bigint("size_bytes", { mode: "number" }),
+    // Why a run failed, for the user. Never a token or archive contents.
+    error: text("error"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("backup_runs_size_nonneg", sql`${t.sizeBytes} >= 0`),
+    index().on(t.userId, t.startedAt.desc()),
+  ],
+);
+
+// ── AI (ADR-0013) ─────────────────────────────────────────────────────
+
+// Server settings, admin only. Off until an admin turns a provider on.
+export const aiProviders = pgTable(
+  "ai_providers",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    kind: aiProviderKind("kind").notNull(),
+    locality: aiLocality("locality").notNull(),
+    baseUrl: text("base_url").notNull(),
+    model: text("model").notNull(),
+    enabled: boolean("enabled").notNull().default(false),
+    // Features this provider answers; the server keeps one provider per feature.
+    features: aiFeature("features").array().notNull().default(sql`'{}'`),
+    webSearchAllowed: boolean("web_search_allowed").notNull().default(false),
+    // A key entered in the admin settings, wrapped by the server keyring; keys from environment
+    // variables are never stored. Never logged, returned, exported or backed up.
+    encryptedApiKey: bytea("encrypted_api_key"),
+    apiKeyMasterKeyId: text("api_key_master_key_id"),
+    apiKeyUnreadableAt: timestamp("api_key_unreadable_at", { withTimezone: true }),
+    // Prices the admin enters for a cloud model, in millionths of a US dollar.
+    inputMicrosPerMillionTokens: bigint("input_micros_per_million_tokens", { mode: "number" }),
+    outputMicrosPerMillionTokens: bigint("output_micros_per_million_tokens", { mode: "number" }),
+    searchMicros: bigint("search_micros", { mode: "number" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check(
+      "ai_providers_key_wrapped",
+      sql`(${t.encryptedApiKey} IS NULL) = (${t.apiKeyMasterKeyId} IS NULL)`,
+    ),
+    check(
+      "ai_providers_prices_nonneg",
+      sql`${t.inputMicrosPerMillionTokens} >= 0 AND ${t.outputMicrosPerMillionTokens} >= 0 AND ${t.searchMicros} >= 0`,
+    ),
+    // A cloud model without prices can't be turned on, nor search without a search price.
+    check(
+      "ai_providers_cloud_priced",
+      sql`NOT ${t.enabled} OR ${t.locality} = 'local' OR (${t.inputMicrosPerMillionTokens} IS NOT NULL AND ${t.outputMicrosPerMillionTokens} IS NOT NULL AND (NOT ${t.webSearchAllowed} OR ${t.searchMicros} IS NOT NULL))`,
+    ),
+    index().on(t.apiKeyMasterKeyId),
+  ],
+);
+
+// A user's agreement to send these categories of data to this provider. Out of date when the
+// provider changes in a way the consent version doesn't cover; revoked by the user.
+export const aiConsents = pgTable(
+  "ai_consents",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    providerId: uuid("provider_id")
+      .notNull()
+      .references(() => aiProviders.id, { onDelete: "cascade" }),
+    locality: aiLocality("locality").notNull(),
+    dataCategories: text("data_categories").array().notNull(),
+    webSearch: boolean("web_search").notNull(),
+    consentVersion: integer("consent_version").notNull(),
+    createdAt: createdAt(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("ai_consents_one_current")
+      .on(t.userId, t.providerId)
+      .where(sql`${t.revokedAt} IS NULL`),
+    index().on(t.providerId),
+  ],
+);
+
+// One row per AI call, for rate limits and the spending cap. Never the prompt or the answer.
+// The reserved cost is written before the call; the actual cost from the provider's usage after.
+export const aiRequests = pgTable(
+  "ai_requests",
+  {
+    id: id(),
+    // Kept, without a user, when the account is deleted: the month's spend still counts.
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    providerId: uuid("provider_id").references(() => aiProviders.id, { onDelete: "set null" }),
+    feature: aiFeature("feature").notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    searches: integer("searches"),
+    reservedMicros: bigint("reserved_micros", { mode: "number" }).notNull().default(0),
+    actualMicros: bigint("actual_micros", { mode: "number" }),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    check(
+      "ai_requests_counts_nonneg",
+      sql`${t.inputTokens} >= 0 AND ${t.outputTokens} >= 0 AND ${t.searches} >= 0 AND ${t.reservedMicros} >= 0 AND ${t.actualMicros} >= 0`,
+    ),
+    index().on(t.userId, t.at),
+    index().on(t.at),
+    index().on(t.providerId),
+  ],
 );

@@ -54,6 +54,11 @@ function toDatabaseRow(row: SourceRow, catalog: CatalogName, sourceRegistry: See
     record.potential_sg =
       typeof row.potential_ppg === "number" ? units.ppgToPotentialSg(row.potential_ppg) : null;
   }
+  if (catalog === "fermentables" || catalog === "miscs") {
+    // No densities in the seed yet (R11-06): no density, so no density credit either.
+    record.density_sources ??= [];
+    record.density_licenses ??= [];
+  }
   return record;
 }
 

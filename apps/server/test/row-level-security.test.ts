@@ -44,6 +44,8 @@ const TYPES = {
   inventory_item: { table: "inventory_items", path: "inventory" },
   equipment_item: { table: "equipment_items", path: "equipment" },
   equipment_profile: { table: "equipment_profiles", path: "equipment-profiles" },
+  // No label routes yet (R11-09): labels are made and checked straight against the database.
+  label: { table: "labels", path: null },
 } as const;
 type Kind = keyof typeof TYPES;
 
@@ -52,7 +54,7 @@ type Kind = keyof typeof TYPES;
  * Each type comes as: the brewery's; private with a read share to `reader` and an edit share to
  * `editor`; private and shared with the brewery to edit; server; unlisted; public.
  */
-async function fixture(app: TestApp) {
+async function fixture(app: TestApp, sql: Client) {
   const owner = await setupAdmin(app);
   const tokens = { owner } as Record<Person, string>;
   const emails = {} as Record<Person, string>;
@@ -84,9 +86,19 @@ async function fixture(app: TestApp) {
   }
 
   const recipeId = (await post("/api/recipes", beer)).id;
+  const userId = async (email: string) =>
+    (await sql.query("SELECT id FROM users WHERE email = $1", [email])).rows[0].id as string;
+  const ownerId = (await call(app, "GET", "/api/me", { token: owner })).json.id as string;
   const make = async (kind: Kind, breweryId?: string) => {
     const b = breweryId ? { breweryId } : {};
     switch (kind) {
+      case "label": {
+        const { rows } = await sql.query(
+          "INSERT INTO labels (uri, owner_user_id, owner_brewery_id, recipe_id, beverage, template, size) VALUES ('https://brew.test/labels/' || uuidv7(), $1, $2, $3, 'beer', 'classic', 'bottle_12oz') RETURNING id",
+          [breweryId ? null : ownerId, breweryId ?? null, recipeId],
+        );
+        return rows[0].id as string;
+      }
       case "recipe":
         return (await post("/api/recipes", { ...beer, ...b })).id;
       case "batch":
@@ -103,15 +115,29 @@ async function fixture(app: TestApp) {
         return (await post("/api/equipment-profiles", { name: "Kettle", ...b })).id;
     }
   };
-  const setVisibility = (kind: Kind, id: string, visibility: string) =>
-    kind === "recipe"
+  const setVisibility = async (kind: Kind, id: string, visibility: string) => {
+    if (kind === "label") {
+      await sql.query("UPDATE labels SET visibility = $2 WHERE id = $1", [id, visibility]);
+      return { status: 200 };
+    }
+    return kind === "recipe"
       ? call(app, "PATCH", `/api/recipes/${id}`, { token: owner, body: { visibility } })
       : call(app, "PUT", `/api/${TYPES[kind].path}/${id}/visibility`, {
           token: owner,
           body: { visibility },
         });
-  const share = (kind: Kind, id: string, body: object) =>
-    post(`/api/${TYPES[kind].path}/${id}/shares`, body);
+  };
+  const share = async (
+    kind: Kind,
+    id: string,
+    body: { email?: string; breweryId?: string; level: string },
+  ) => {
+    if (kind !== "label") return post(`/api/${TYPES[kind].path}/${id}/shares`, body);
+    await sql.query(
+      "INSERT INTO shares (resource_type, resource_id, to_user_id, to_brewery_id, level) VALUES ('label', $1, $2, $3, $4)",
+      [id, body.email ? await userId(body.email) : null, body.breweryId ?? null, body.level],
+    );
+  };
 
   const objects: { kind: Kind; id: string; label: string }[] = [];
   for (const kind of Object.keys(TYPES) as Kind[]) {
@@ -129,7 +155,7 @@ async function fixture(app: TestApp) {
       objects.push({ kind, id, label: visibility });
     }
   }
-  return { tokens, objects };
+  return { tokens, objects, brewery };
 }
 
 /** What can() decides, from the rows as they are (read as the owning role). */
@@ -244,7 +270,7 @@ describe.skipIf(!TEST_DATABASE_URL)("row-level security on PostgreSQL", () => {
 
   it("agrees with can() and the API for every person, type, visibility and share", async () => {
     await withApp({}, async (app, sql) => {
-      const { tokens, objects } = await fixture(app);
+      const { tokens, objects } = await fixture(app, sql);
       const ids = Object.fromEntries(
         await Promise.all(
           PEOPLE.map(async (p) => {
@@ -275,21 +301,21 @@ describe.skipIf(!TEST_DATABASE_URL)("row-level security on PostgreSQL", () => {
             mismatches.push(`${where}: row change ${got.change}`);
           }
           if (got.remove !== want.delete) mismatches.push(`${where}: row delete ${got.remove}`);
-          if (token) {
+          if (token && TYPES[kind].path) {
             const api = await call(app, "GET", `/api/${TYPES[kind].path}/${id}`, { token });
             if ((api.status === 200) !== want.read) mismatches.push(`${where}: API ${api.status}`);
           }
         }
       }
       expect(mismatches).toEqual([]);
-      // Every case ran: 36 objects × 8 people.
-      expect(objects.length * who.length).toBe(288);
+      // Every case ran: 42 objects × 8 people.
+      expect(objects.length * who.length).toBe(336);
     });
   }, 120_000);
 
   it("keeps a reader from moving something into their own hands", async () => {
     await withApp({}, async (app, sql) => {
-      const { tokens, objects } = await fixture(app);
+      const { tokens, objects } = await fixture(app, sql);
       const me = await call(app, "GET", "/api/me", { token: tokens.editor });
       const shared = objects.find((o) => o.kind === "recipe" && o.label === "shared with people");
       const moved = await asApp(sql, me.json.id as string, async () => {
@@ -308,6 +334,183 @@ describe.skipIf(!TEST_DATABASE_URL)("row-level security on PostgreSQL", () => {
       expect(moved).toBe("42501");
     });
   });
+  it("keeps backups, cloud connections and AI use to their own user, whatever brewery role", async () => {
+    await withApp({}, async (app, sql) => {
+      const { tokens } = await fixture(app, sql);
+      const ids = {} as Record<Person, string>;
+      for (const p of PEOPLE) {
+        ids[p] = (await call(app, "GET", "/api/me", { token: tokens[p] })).json.id as string;
+      }
+      // The brewer's rows; the admin is the brewery's Owner and still gets nothing.
+      const victim = ids.brewer;
+      const provider = (
+        await sql.query(
+          "INSERT INTO ai_providers (name, kind, locality, base_url, model) VALUES ('Local', 'openai_compatible', 'local', 'http://ai.lan', 'm') RETURNING id",
+        )
+      ).rows[0].id as string;
+      const dataKey = (
+        await sql.query(
+          "INSERT INTO user_data_keys (user_id, wrapped_key, master_key_id, retired_at) VALUES ($1, '\\x00', 'v1', now()) RETURNING id",
+          [victim],
+        )
+      ).rows[0].id as string;
+      // $1 is the user; each insert can run twice for the same user.
+      const ROWS: Record<string, [string, unknown[]]> = {
+        backup_keys: [
+          "INSERT INTO backup_keys (user_id, public_key, key_id, retired_at) VALUES ($1, 'age1x', uuidv7()::text, now())",
+          [],
+        ],
+        backup_acknowledgements: [
+          "INSERT INTO backup_acknowledgements (user_id, text_version) VALUES ($1, 1)",
+          [],
+        ],
+        user_data_keys: [
+          "INSERT INTO user_data_keys (user_id, wrapped_key, master_key_id, retired_at) VALUES ($1, '\\x00', 'v1', now())",
+          [],
+        ],
+        cloud_connections: [
+          "INSERT INTO cloud_connections (user_id, provider, encrypted_token, data_key_id) VALUES ($1, 'dropbox', '\\x00', $2)",
+          [dataKey],
+        ],
+        backup_runs: ["INSERT INTO backup_runs (user_id, target) VALUES ($1, 'device')", []],
+        ai_consents: [
+          "INSERT INTO ai_consents (user_id, provider_id, locality, data_categories, web_search, consent_version, revoked_at) VALUES ($1, $2, 'local', '{catalog}', false, 1, now())",
+          [provider],
+        ],
+        ai_requests: [
+          "INSERT INTO ai_requests (user_id, provider_id, feature, model) VALUES ($1, $2, 'question', 'm')",
+          [provider],
+        ],
+      };
+      for (const [insert, params] of Object.values(ROWS))
+        await sql.query(insert, [victim, ...params]);
+
+      // 1 when the policies allow it, 0 when they hide every row, or the refusing error code.
+      const attempt = async (query: string, params: unknown[]) => {
+        await sql.query("SAVEPOINT attempt");
+        try {
+          return Math.min((await sql.query(query, params)).rowCount ?? 0, 1);
+        } catch (err) {
+          const code = (err as { code?: string }).code;
+          // A foreign key or unique key refused it after the policy allowed it.
+          return code === "23001" || code === "23505" ? 1 : code;
+        } finally {
+          await sql.query("ROLLBACK TO SAVEPOINT attempt");
+        }
+      };
+      const seen: string[] = [];
+      for (const [table, [insert, params]] of Object.entries(ROWS)) {
+        for (const [name, userId] of [
+          ...PEOPLE.map((p) => [p, ids[p]] as const),
+          ["anonymous", null] as const,
+        ]) {
+          const got = await asApp(sql, userId, async () => ({
+            read: await attempt(`SELECT 1 FROM ${table} WHERE user_id = $1`, [victim]),
+            change: await attempt(`UPDATE ${table} SET user_id = user_id WHERE user_id = $1`, [
+              victim,
+            ]),
+            remove: await attempt(`DELETE FROM ${table} WHERE user_id = $1`, [victim]),
+            add: await attempt(insert, [victim, ...params]),
+          }));
+          const own = userId === victim;
+          const want = {
+            read: own ? 1 : 0,
+            change: own ? 1 : 0,
+            // AI requests count towards the spending cap, so no one deletes them.
+            remove: own && table !== "ai_requests" ? 1 : 0,
+            add: own ? 1 : "42501",
+          };
+          if (JSON.stringify(got) !== JSON.stringify(want)) {
+            seen.push(`${name} on ${table}: ${JSON.stringify(got)}`);
+          }
+        }
+      }
+      expect(seen).toEqual([]);
+
+      // AI providers are server settings: only an admin sees or changes them.
+      const providers = async (userId: string | null) =>
+        asApp(sql, userId, async () => ({
+          read: await attempt("SELECT 1 FROM ai_providers", []),
+          change: await attempt("UPDATE ai_providers SET enabled = enabled", []),
+          add: await attempt(
+            "INSERT INTO ai_providers (name, kind, locality, base_url, model) VALUES ('X', 'anthropic', 'cloud', 'https://api.test', 'm')",
+            [],
+          ),
+        }));
+      expect(await providers(ids.owner)).toEqual({ read: 1, change: 1, add: 1 });
+      for (const userId of [...PEOPLE.slice(1).map((p) => ids[p]), null]) {
+        expect(await providers(userId)).toEqual({ read: 0, change: 0, add: "42501" });
+      }
+    });
+  }, 60_000);
+
+  it("shows an upload to its owner's brewery and to readers of a label that uses it", async () => {
+    await withApp({}, async (app, sql) => {
+      const { tokens, brewery } = await fixture(app, sql);
+      const ids = {} as Record<Person, string>;
+      for (const p of PEOPLE) {
+        ids[p] = (await call(app, "GET", "/api/me", { token: tokens[p] })).json.id as string;
+      }
+      const upload = async (owner: string | null, ownerBrewery: string | null) =>
+        (
+          await sql.query(
+            `INSERT INTO uploads (owner_user_id, owner_brewery_id, content_type, size_bytes, sha256, storage_key) VALUES ($1, $2, 'image/png', 10, '${"a".repeat(64)}', uuidv7()::text) RETURNING id`,
+            [owner, ownerBrewery],
+          )
+        ).rows[0].id as string;
+      const mine = await upload(ids.owner, null);
+      const onLabel = await upload(ids.owner, null);
+      const brewerys = await upload(null, brewery);
+      const recipe = (await sql.query("SELECT id FROM recipes LIMIT 1")).rows[0].id;
+      await sql.query(
+        "INSERT INTO labels (uri, owner_user_id, recipe_id, beverage, template, size, visibility, image_ids) VALUES ('https://brew.test/labels/x', $1, $2, 'beer', 'classic', 'bottle_12oz', 'public', ARRAY[$3::uuid])",
+        [ids.owner, recipe, onLabel],
+      );
+      const access = (userId: string | null) =>
+        asApp(sql, userId, async () => {
+          const read = (await sql.query("SELECT id FROM uploads")).rows.map((r) => r.id);
+          await sql.query("SAVEPOINT attempt");
+          const removed = (await sql.query("DELETE FROM uploads WHERE id = $1", [brewerys]))
+            .rowCount;
+          await sql.query("ROLLBACK TO SAVEPOINT attempt");
+          return {
+            mine: read.includes(mine),
+            onLabel: read.includes(onLabel),
+            brewerys: read.includes(brewerys),
+            removed,
+          };
+        });
+      expect(await access(ids.owner)).toEqual({
+        mine: true,
+        onLabel: true,
+        brewerys: true,
+        removed: 1,
+      });
+      expect(await access(ids.brewer)).toEqual({
+        mine: false,
+        onLabel: true,
+        brewerys: true,
+        removed: 1,
+      });
+      for (const p of ["member", "viewer"] as const) {
+        expect(await access(ids[p])).toEqual({
+          mine: false,
+          onLabel: true,
+          brewerys: true,
+          removed: 0,
+        });
+      }
+      for (const userId of [ids.outsider, null]) {
+        expect(await access(userId)).toEqual({
+          mine: false,
+          onLabel: true,
+          brewerys: false,
+          removed: 0,
+        });
+      }
+    });
+  });
+
   it("lets a batch editor use the owner's stock without double-booking hidden holds", async () => {
     await withApp({}, async (app) => {
       const owner = await setupAdmin(app);

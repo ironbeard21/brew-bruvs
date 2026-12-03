@@ -11,7 +11,8 @@ import { ownedRow, type ShareableType, signedIn } from "./access.ts";
 
 const { shares, users, breweries } = schema;
 
-export type SharedType = Exclude<ShareableType, "recipe">;
+// Labels get their share routes with the label routes (R11-09).
+export type SharedType = Exclude<ShareableType, "recipe" | "label">;
 
 function viewShare(
   share: typeof shares.$inferSelect,
