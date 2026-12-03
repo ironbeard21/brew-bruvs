@@ -56,7 +56,7 @@ The server may also keep a copy of the passphrase bundle, so the user can restor
 
 **The acknowledgement.** Before the first backup, and after every rotation, the user must tick:
 
-> "Save your recovery file, or your passphrase bundle and its passphrase. You need one of them to restore if this server is lost. After you change your backup key, save the new one. Without them no one, including the server admin, can restore your data."
+> "Save your recovery file, or your passphrase bundle and its passphrase. You need one of them to restore if this server is lost. After you change your backup key, save the new one. Without them no one, including the server admin, can restore your data. Your backups are built by this server, so they keep your data safe from other people and from your cloud provider, but not from someone who controls the server while a backup is being made."
 
 The text version and the time are recorded.
 
@@ -69,11 +69,11 @@ The text version and the time are recorded.
   - anyone who copies the database or a `pg_dump`
 
   None of them can read a backup. A stored passphrase bundle can only be attacked by guessing the passphrase.
-- **An active, malicious server operator:**
-  - The web app is served by the server, so an operator who changes its code could capture a passphrase or recovery file typed into it, or the data being restored.
-  - Protection against them holds only when keys are made and restores are done in a client the server doesn't control: the Brew-Bruvs app from the App Store or Play Store, or stock `age` on the user's own computer.
-  - The web app says so on the backup and restore screens.
-  - Scheduled backups never need the private key, so an operator can't read them, only stop or delete them.
+- **An active, malicious server operator** controls the running server, so what they can and can't do depends on when they act:
+  - **While a backup is being made.** The server builds each archive from plaintext data and picks the public key to encrypt to. An operator controlling it then can read that data, or encrypt to a key of their own. This is no new exposure: the same operator already holds the user's live data. Encryption doesn't protect what goes into an archive from the server that makes it.
+  - **After an archive is sealed.** An archive already encrypted to the user's key stays unreadable to an operator who takes control later. That holds as long as the user's recovery material was never handled by a client the operator controls.
+  - **Recovery material and restores.** The web app is served by the server, so an operator who changes its code could capture a passphrase or recovery file typed into it, or the data being restored. Keys made, and restores done, in the Brew-Bruvs app from the App Store or Play Store or with stock `age` on the user's own computer are out of the operator's reach.
+  - The web app says this on the backup and restore screens.
 
 **Cloud tokens.**
 
@@ -109,10 +109,11 @@ In every case, a leaked token reaches only archives it can't decrypt, plus, for 
 - **New key pair:**
   - New backups use the new identity.
   - The key set grows, and the app issues a new recovery file and bundle, with the acknowledgement again.
-- **New master key:**
-  - The admin adds it at the front of `SERVER_SECRET_KEYS`.
-  - On start, the server re-wraps every data key onto it.
-  - Once that is done, the admin removes the old key.
+- **New master key.** The keyring has more than one user: the per-user data keys here, and saved AI provider keys (ADR-0013). Every secret stored under the keyring records the key id that wraps it.
+  - The admin adds the new key at the front of `SERVER_SECRET_KEYS`.
+  - On start, the server re-wraps every stored secret, of every kind, onto the new key. It then decrypts each one again to check it.
+  - The admin status page shows how many secrets each old key id still wraps. The guide says to remove an old key only when that count is zero.
+  - If the admin removes a key that still wraps a secret, the server still starts. Those secrets are marked unreadable, the admin page says which ones, and the affected users are asked to reconnect. A secret is never silently left behind.
 - **New per-user data key:** the user's tokens are re-encrypted. They are small, so this is immediate.
 
 **Libraries.**
@@ -123,7 +124,8 @@ In every case, a leaked token reaches only archives it can't decrypt, plus, for 
 
 ## Consequences
 
-- **What's protected.** A user's backups can be read only with their recovery file, or with their passphrase bundle and passphrase. Other users, the cloud provider, and anyone holding an archive or a database copy can't read them. An operator who changes the web app can capture what's typed into it, so the strongest protection needs the store app or stock `age`. The backup screens say so.
+- **What's protected.** A sealed backup can be read only with the user's recovery file, or with their passphrase bundle and passphrase. Other users, the cloud provider, and anyone holding an archive or a database copy can't read it.
+- **What isn't.** The server that builds a backup sees its contents and chooses its key, so backups don't protect data from whoever controls the server while they are made. That is the same trust users already place in the server for their live data. An operator who changes the web app can also capture what's typed into it, so recovery material is safest in the store app or stock `age`. The acknowledgement and the backup screens say both.
 - **No lock-in, even after server loss.** Stock `age` and the latest recovery file open every archive, before or after any rotation, on a machine that never saw the server, and give a plain zip.
 - **Lost keys are final.** If a user loses both the recovery file and the passphrase bundle (or its passphrase), their backups are lost for good. The acknowledgement makes that explicit, and is asked again after every rotation.
 - **What remains.**
@@ -139,4 +141,5 @@ In every case, a leaked token reaches only archives it can't decrypt, plus, for 
   - Golden archives from each format version must keep restoring.
   - Archives made before and after a rotation open with stock `age`, using only the latest recovery file, and using only the passphrase bundle and its passphrase, on a clean machine with no server.
   - Weak passphrases are refused.
+  - A master-key rotation with both a cloud backup connection and a saved AI provider key: both are re-wrapped and checked, the old key's count drops to zero, and removing a key early marks the right secrets unreadable.
   - Provider tests use recorded responses only.
