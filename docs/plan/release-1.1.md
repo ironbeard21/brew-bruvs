@@ -13,7 +13,7 @@ Everything here ships together in 1.1.
 
 Release 1.1 starts once 1.0 is tagged (P2-17).
 
-**Exit gate:** on a clean machine, start the release image → add notes to a recipe, a batch, an inventory item, a piece of equipment, an equipment profile, and to yourself and a brewery; each note follows its subject's permissions → enter 2 cups of honey and 1 lb of crushed malt and see the weight and volume in each other's units → run every secondary calculator for beer, then mead, wine and cider, and check the results against the golden tests → design a bottle label for a beer and a mead batch, its stats filled in from the batch, and export it as PDF and PNG → user1 sets a backup passphrase, ticks the acknowledgement, saves the recovery key, and backs up to disk; restore it into a fresh account → user1 connects Google Drive, Dropbox and OneDrive (from the admin guide's app registrations) and a scheduled backup lands in each; on an iPhone, a backup lands in iCloud Drive → user2 on the same server can't list, run, download or restore any of user1's backups, nor use their connections, through the API or straight against the database → decrypt a backup with the `age` tool and the recovery key and get a plain zip → with AI off (the default), no AI controls show and nothing calls a provider; an admin turns on a cloud and a local (OpenAI-compatible) provider, and AI checks an imported recipe's parse results and answers an ingredient question → upgrade a 1.0 server and nothing is lost → iOS and Android builds pass TestFlight and Play internal testing → CI is green on `main`, including the end-to-end job.
+**Exit gate:** on a clean machine, start the release image → add notes to a recipe, a batch, an inventory item, a piece of equipment, an equipment profile, and to yourself and a brewery; each note keeps its own visibility, and a private note on a public recipe stays private → enter 2 cups of honey and 1 lb of corn sugar and see the weight and volume in each other's units; crushed malt, which has no open density yet, offers no volume units and says why → run every secondary calculator for beer, then mead, wine and cider, and check the results against the golden tests → design a bottle label for a beer and a mead batch, its stats filled in from the batch, and export it as PDF and PNG → user1 sets a backup passphrase, saves the recovery file and passphrase bundle, ticks the acknowledgement, and backs up to disk; restore it into a fresh account → user1 rotates their backup key, saves the new recovery file, and backs up again; with the source server shut down, stock `age` and the new recovery file open both the pre- and post-rotation archives on another machine, and so do the passphrase bundle and its passphrase → user1 connects Google Drive, Dropbox and OneDrive (from the admin guide's app registrations) and a scheduled backup lands in each; on an iPhone, a backup lands in iCloud Drive → user2 on the same server can't list, run, download or restore any of user1's backups, nor use their connections, through the API or straight against the database → with AI off (the default), no AI controls show and nothing calls a provider; an admin turns on a cloud and a local (OpenAI-compatible) provider, and AI checks an imported recipe's parse results and answers an ingredient question → upgrade a 1.0 server and nothing is lost → iOS and Android builds pass TestFlight and Play internal testing → CI is green on `main`, including the end-to-end job.
 
 ## Order of work
 
@@ -72,16 +72,17 @@ Lead Claude · Review Codex · Approve: maintainer
 
 - [ ] Format: an ordinary zip (a `manifest.json` with the format version, JSON per object type, recipes as BeerJSON, label images), encrypted with age as `.zip.age`
 - [ ] Encryption:
-  - an X25519 key pair per user; the server stores only the public key
-  - the private key is protected by the user's passphrase and given to the user as a recovery key
-  - backups can be decrypted outside the app with the `age` tool
+  - an age X25519 identity per user, made on their device; rotation adds a new one, and the user's key set is all of them
+  - plaintext boundary: the server holds the public keys and, unless the user declines, the passphrase bundle (the key set encrypted with the passphrase). It never holds a private key in plaintext, the passphrase, or the recovery file
+  - recovery material: the recovery file (every identity, plain) or the passphrase bundle, re-issued after every rotation; either opens every archive with stock `age`, with no server
+  - who it protects against: sealed archives and recovery material are safe from other users, cloud providers and database copies. Scheduled server-side backups are built by the server, so their contents rely on trusting its operator, as live data already does
 - [ ] Cloud tokens: AES-256-GCM under a per-user data key, which is wrapped by a server master keyring from environment variables (`SERVER_SECRET_KEYS=v2:…,v1:…`, shared with AI keys)
 - [ ] Rotation:
-  - changing the passphrase keeps old backups readable
-  - a new key pair keeps the old private key, wrapped under the new one
-  - the master keyring is re-wrapped at startup, and the admin then removes old keys
+  - changing the passphrase re-encrypts the bundle; the key set is unchanged
+  - a new key pair grows the key set, and the recovery file and bundle are re-issued, with the acknowledgement again
+  - a new master key: every secret under the keyring (cloud tokens and AI keys) is re-wrapped and verified before the admin removes the old key
 - [ ] Isolation: only the owner can list, run, change, download or restore their backups and connections. A brewery role grants nothing here
-- [ ] The passphrase acknowledgement, and that a lost passphrase plus a lost recovery key means the backups are lost
+- [ ] The acknowledgement, naming the recovery file and passphrase bundle, asked before the first backup and after every rotation; losing both means losing the backups
 - [ ] Libraries and licences: `age-encryption` (BSD-3-Clause) and Node `crypto`
 
 ### R11-03 ADR-0013: AI providers
@@ -105,7 +106,9 @@ Lead Claude · Review Codex · Approve: maintainer
 Lead Claude · Review Codex · Depends: R11-01
 
 - [ ] Create, edit and list notes about any shareable object, about yourself, or about a brewery you belong to
-- [ ] A note about an object can be read by whoever can read the object; editing follows the note's own owner and shares, as now
+- [ ] A note keeps its own owner, visibility and shares, as now. Being able to read an object does not let you read its notes: a private note on a public recipe stays private
+- [ ] "Visible to whoever can read the subject" is an explicit choice when writing a note, never the default, and never applied to existing notes
+- [ ] Upgrade regression: private and shared notes on recipes and batches created before 1.1 keep exactly their readers after the migration
 - [ ] Each route: success, permission-denied and validation-error tests, with one case per brewery role
 
 ### R11-05 Weight ↔ volume conversion
@@ -165,9 +168,8 @@ Lead Claude · Review Codex · Depends: R11-01
 Lead Claude · Review Codex · Depends: R11-01, R11-02
 
 - [ ] Set up:
-  - the user's device creates the key pair
-  - the passphrase is set
-  - the recovery key is shown
+  - the user's device creates the identity; the server receives only the public key and, unless declined, the passphrase bundle
+  - the passphrase is set and checked for strength
   - the recovery file and passphrase bundle are issued, and the acknowledgement is recorded before the first backup and after every key rotation (wording in ADR-0012)
 - [ ] Export: everything the user owns, plus brewery data where they are an Owner. Never passwords, sessions, device or webhook secrets, cloud tokens or shipping addresses
 - [ ] Restore:
@@ -175,6 +177,7 @@ Lead Claude · Review Codex · Depends: R11-01, R11-02
   - ids remapped, nothing overwritten, credit kept
   - older format versions still restore
 - [ ] Parity tests: user2 is refused every backup action on user1's data, through the API and straight against the database
+- [ ] Recovery tests: archives made before and after a rotation open with stock `age` on a clean machine with no server, using only the latest recovery file, and using only the passphrase bundle and its passphrase
 
 ### R11-11 Cloud backup targets
 
@@ -232,9 +235,11 @@ Lead Antigravity · Review Claude · Depends: R11-09
 Lead Antigravity · Review Claude · Depends: R11-10, R11-11
 
 - [ ] Set up a backup:
-  - passphrase
-  - recovery key, to save or print
+  - passphrase, with the strength check
+  - the recovery file and passphrase bundle, to save, print or export, and the choice not to keep the bundle on the server
   - the acknowledgement checkbox; backups can't start until it's ticked
+- [ ] Rotate the backup key: export the new recovery file and bundle, and tick the acknowledgement again
+- [ ] The web app's backup and restore screens say that the strongest protection needs the store app or stock `age`
 - [ ] Back up and restore through the system file picker: disk, Files, iCloud Drive, Google Drive, Dropbox, OneDrive. On the web, a download and an upload
 - [ ] Connect and disconnect Google Drive, Dropbox and OneDrive; see scheduled runs and failures
 - [ ] iCloud Drive scheduled backups from the iPhone app (iOS background tasks; "roughly daily"), with the iCloud entitlement in the EAS build profile
