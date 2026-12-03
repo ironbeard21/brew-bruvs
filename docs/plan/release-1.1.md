@@ -280,7 +280,7 @@ Decided by the maintainer between 2026-12-01 and 2026-12-03, in #106.
    - Users back up to their own disk or to Google Drive, iCloud Drive, Dropbox or OneDrive, and can restore from any backup. Both manual and scheduled backups are in.
    - The user's server may hold their cloud tokens, encrypted so other users can't reach them.
    - Each admin registers their own OAuth apps, following a guide.
-   - Users must acknowledge that a lost passphrase and recovery key means lost backups.
+   - Users must acknowledge that losing both the recovery file and the passphrase bundle (or its passphrase) means losing their backups.
    - Claude picks the encryption library and the key rotation (ADR-0012).
 7. **AI:**
    - cloud and local models, off by default
