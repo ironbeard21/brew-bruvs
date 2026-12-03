@@ -26,7 +26,7 @@ Copy `.env.example` to `.env` and keep the PostgreSQL password in `DATABASE_URL`
 `POSTGRES_PASSWORD` in sync. From the repository root, run:
 
 ```sh
-docker compose -f docker/compose.dev.yml up -d --wait
+docker compose --env-file .env -f docker/compose.dev.yml up -d --wait
 pnpm db:migrate
 ```
 
