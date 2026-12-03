@@ -16,6 +16,7 @@ Calculators return `{ ok: true, value }` or `{ ok: false, error: { code, message
 | `yeast`         | `cellsNeeded`, `packsNeeded`, `starterCells` (Troester stir-plate model)                                               |
 | `ibu`           | `tinsethUtilization`, `tinsethIbu`, `ragerUtilization`, `ragerIbu`, `totalIbu`                                         |
 | `color`         | `mcu`, `moreySrm`                                                                                                      |
+| `density`       | `massToVolume`, `volumeToMass`, `weightToVolume`, `volumeToWeight` (bulk density; error when there is none)            |
 | `mead-wine`     | `sugarToRaiseGravity`, `yanTarget`, `nutrientPlan`, `freeSo2Needed`, `potassiumMetabisulfite`, `acidAddition`, `blend` |
 
 ## Tests

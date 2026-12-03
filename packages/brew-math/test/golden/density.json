@@ -1,0 +1,196 @@
+{
+  "volumeToMass": [
+    {
+      "args": [0.2365882365, 0.845350567546075],
+      "expected": 0.2,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 169655 granulated sugar: 1 cup = 200 g"
+    },
+    {
+      "args": [3.785411784, 1.4187448994320562],
+      "expected": 5.3705336608000005,
+      "tolerance": 1e-9,
+      "source": "USDA ERS Agricultural Handbook 697 honey: 11.84 lb per US gallon = 5.370533661 kg"
+    },
+    {
+      "args": [0.17744117737499998, 1.1891264650148121],
+      "expected": 0.211,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 173934 apple juice concentrate: 6 fl oz = 211 g"
+    },
+    {
+      "args": [0.00492892159375, 0.6086524086331739],
+      "expected": 0.003,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 175041 cream of tartar: 1 tsp = 3 g"
+    },
+    {
+      "args": [0.001, 0.845350567546075],
+      "expected": 0.0008453505675460749,
+      "tolerance": 1e-9,
+      "source": "edge: 1 mL of granulated sugar, m = rho * V"
+    },
+    {
+      "args": [0.2365882365, 0.3423669798561604],
+      "expected": 0.081,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) flaked oats, lowest usable density: 1 cup = 81 g"
+    },
+    {
+      "args": [0.2365882365, 1.441322717666058],
+      "expected": 0.341,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) light corn syrup, highest usable density: 1 cup = 341 g"
+    },
+    {
+      "args": [0, 1.4187448994320562],
+      "expected": 0,
+      "tolerance": 0,
+      "source": "definition: no volume, no mass"
+    }
+  ],
+  "massToVolume": [
+    {
+      "args": [0.2, 0.845350567546075],
+      "expected": 0.2365882365,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 169655 granulated sugar: 200 g = 1 cup"
+    },
+    {
+      "args": [5.3705336608000005, 1.4187448994320562],
+      "expected": 3.785411784,
+      "tolerance": 1e-9,
+      "source": "USDA ERS Agricultural Handbook 697 honey: 11.84 lb = 1 US gallon"
+    },
+    {
+      "args": [0.211, 1.1891264650148121],
+      "expected": 0.17744117737499998,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 173934 apple juice concentrate: 211 g = 6 fl oz"
+    },
+    {
+      "args": [0.003, 0.6086524086331739],
+      "expected": 0.00492892159375,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 175041 cream of tartar: 3 g = 1 tsp"
+    },
+    {
+      "args": [0.081, 0.3423669798561604],
+      "expected": 0.2365882365,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) flaked oats, lowest usable density: 81 g = 1 cup"
+    },
+    {
+      "args": [0.341, 1.441322717666058],
+      "expected": 0.2365882365,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) light corn syrup, highest usable density: 341 g = 1 cup"
+    },
+    {
+      "args": [0.001, 1.4187448994320562],
+      "expected": 0.0007048483489881192,
+      "tolerance": 1e-12,
+      "source": "edge: 1 g of honey, V = m / rho"
+    },
+    {
+      "args": [0, 0.845350567546075],
+      "expected": 0,
+      "tolerance": 0,
+      "source": "definition: no mass, no volume"
+    }
+  ],
+  "volumeToWeight": [
+    {
+      "args": [1, "cup", "g", 0.845350567546075],
+      "expected": 200,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 169655 granulated sugar: 1 cup = 200 g"
+    },
+    {
+      "args": [1, "gal", "lb", 1.4187448994320562],
+      "expected": 11.84,
+      "tolerance": 1e-9,
+      "source": "USDA ERS Agricultural Handbook 697 honey: 11.84 lb per US gallon"
+    },
+    {
+      "args": [6, "floz", "g", 1.1891264650148121],
+      "expected": 211,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 173934 apple juice concentrate: 6 fl oz = 211 g"
+    },
+    {
+      "args": [1, "tsp", "g", 0.6086524086331739],
+      "expected": 3,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 175041 cream of tartar: 1 tsp = 3 g"
+    },
+    {
+      "args": [2, "tbsp", "oz", 0.845350567546075],
+      "expected": 0.8818490487395103,
+      "tolerance": 1e-9,
+      "source": "unit definitions: 2 tbsp of sugar in avoirdupois oz"
+    },
+    {
+      "args": [500, "ml", "kg", 1.4187448994320562],
+      "expected": 0.7093724497160281,
+      "tolerance": 1e-9,
+      "source": "unit definitions: 500 mL of honey in kg"
+    },
+    {
+      "args": [1, "l", "lb", 1.441322717666058],
+      "expected": 3.1775726687511474,
+      "tolerance": 1e-9,
+      "source": "unit definitions: 1 L of light corn syrup in lb"
+    }
+  ],
+  "weightToVolume": [
+    {
+      "args": [200, "g", "cup", 0.845350567546075],
+      "expected": 1,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 169655 granulated sugar: 200 g = 1 cup"
+    },
+    {
+      "args": [11.84, "lb", "gal", 1.4187448994320562],
+      "expected": 1,
+      "tolerance": 1e-9,
+      "source": "USDA ERS Agricultural Handbook 697 honey: 11.84 lb = 1 US gallon"
+    },
+    {
+      "args": [211, "g", "floz", 1.1891264650148121],
+      "expected": 6,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 173934 apple juice concentrate: 211 g = 6 fl oz"
+    },
+    {
+      "args": [3, "g", "tsp", 0.6086524086331739],
+      "expected": 1,
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central (CC0) SR Legacy 175041 cream of tartar: 3 g = 1 tsp"
+    },
+    {
+      "args": [3, "g", "tbsp", 0.6086524086331739],
+      "expected": 0.3333333333333333,
+      "tolerance": 1e-9,
+      "source": "unit definitions: 1 tsp is 1/3 tbsp"
+    },
+    {
+      "args": [12, "oz", "cup", 1.4187448994320562],
+      "expected": 1.0135135135135136,
+      "tolerance": 1e-9,
+      "source": "unit definitions: 12 oz of honey in US cups"
+    },
+    {
+      "args": [1, "kg", "l", 0.3423669798561604],
+      "expected": 2.9208424259259256,
+      "tolerance": 1e-9,
+      "source": "unit definitions: 1 kg of flaked oats in L"
+    },
+    {
+      "args": [1, "kg", "ml", 1.4187448994320562],
+      "expected": 704.8483489881191,
+      "tolerance": 1e-9,
+      "source": "unit definitions: 1 kg of honey in mL"
+    }
+  ]
+}

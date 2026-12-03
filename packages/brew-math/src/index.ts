@@ -2,6 +2,7 @@
 // Brew-Bruvs brewing math. Inputs and outputs are SI units and specific gravity.
 export * from "./carbonation.ts";
 export * from "./color.ts";
+export * from "./density.ts";
 export * from "./dilution.ts";
 export * from "./gravity.ts";
 export * from "./hydrometer.ts";
