@@ -31,6 +31,12 @@ export default function SettingsScreen() {
           <View style={styles.actions}>
             <Button label="Connect to server" onPress={() => router.push("/connect")} />
             <Button
+              label="Encrypted Backups"
+              variant="secondary"
+              onPress={() => router.push("/backups")}
+              testID="subnav-backups"
+            />
+            <Button
               label="About & licenses"
               variant="secondary"
               onPress={() => router.push("/about")}
@@ -69,6 +75,12 @@ export default function SettingsScreen() {
           <View style={styles.actions}>
             <Button label="Sign in" onPress={() => router.push("/login")} />
             <Button
+              label="Encrypted Backups"
+              variant="secondary"
+              onPress={() => router.push("/backups")}
+              testID="subnav-backups"
+            />
+            <Button
               label="About & licenses"
               variant="secondary"
               onPress={() => router.push("/about")}
@@ -96,6 +108,12 @@ export default function SettingsScreen() {
           variant="secondary"
           onPress={() => router.push("/integrations")}
           testID="subnav-integrations"
+        />
+        <Button
+          label="Backups"
+          variant="secondary"
+          onPress={() => router.push("/backups")}
+          testID="subnav-backups"
         />
         {user.isAdmin ? (
           <Button

@@ -15,12 +15,25 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "org.brewbruvs.app",
+      "usesIcloudStorage": true,
+      "entitlements": {
+        "com.apple.developer.icloud-container-identifiers": ["iCloud.org.brewbruvs.app"],
+        "com.apple.developer.icloud-services": ["CloudDocuments"],
+        "com.apple.developer.ubiquity-container-identifiers": ["iCloud.org.brewbruvs.app"]
+      },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSLocalNetworkUsageDescription": "Brew-Bruvs connects to your self-hosted Brew-Bruvs server when it runs on your local network."
+        "NSLocalNetworkUsageDescription": "Brew-Bruvs connects to your self-hosted Brew-Bruvs server when it runs on your local network.",
+        "NSUbiquitousContainers": {
+          "iCloud.org.brewbruvs.app": {
+            "NSUbiquitousContainerIsDocumentScopePublic": true,
+            "NSUbiquitousContainerSupportedFolderLevels": "Any",
+            "NSUbiquitousContainerName": "Brew-Bruvs"
+          }
+        }
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,

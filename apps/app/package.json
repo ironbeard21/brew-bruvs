@@ -18,6 +18,7 @@
     "@brew-bruvs/api-contract": "workspace:*",
     "@brew-bruvs/brew-math": "workspace:*",
     "@tanstack/react-query": "^5.108.2",
+    "age-encryption": "^0.3.1",
     "expo": "~58.0.26",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
