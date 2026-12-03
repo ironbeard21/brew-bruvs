@@ -252,6 +252,134 @@ describe.skipIf(!connectionString)("schema v4 on Postgres (TEST_DATABASE_URL)", 
     });
   });
 
+  it("lets only an upload's owner, or its brewery's editors, attach it to a label", async () => {
+    await withClient(async (client) => {
+      await migrateUp(client);
+      const ann = (await user(client, 1)).id;
+      const bob = (await user(client, 2)).id;
+      const cat = (await user(client, 3)).id;
+      const brewery = await one(
+        client,
+        "INSERT INTO breweries (uri, name) VALUES ('https://b.test/b/1', 'Hops Co') RETURNING id",
+      );
+      await client.query(
+        "INSERT INTO memberships (brewery_id, user_id, role) VALUES ($1, $2, 'brewer'), ($1, $3, 'viewer')",
+        [brewery.id, bob, cat],
+      );
+      const upload = async (owner: string | null, ownerBrewery: string | null = null) =>
+        (
+          await one(
+            client,
+            `INSERT INTO uploads (owner_user_id, owner_brewery_id, content_type, size_bytes, sha256, storage_key) VALUES ($1, $2, 'image/png', 10, '${"a".repeat(64)}', uuidv7()::text) RETURNING id`,
+            [owner, ownerBrewery],
+          )
+        ).id;
+      const annsImage = await upload(ann);
+      const bobsImage = await upload(bob);
+      const brewerysImage = await upload(null, brewery.id);
+      const annsRecipe = (await recipe(client, ann)).id;
+      const bobsRecipe = (await recipe(client, bob)).id;
+
+      const attempt = (who: string, query: string, params: unknown[]) =>
+        asApp(client, who, async () => {
+          await client.query("SAVEPOINT s");
+          try {
+            return (await client.query(query, params)).rowCount;
+          } catch (err) {
+            await client.query("ROLLBACK TO SAVEPOINT s");
+            return (err as { code?: string }).code;
+          }
+        });
+      const newLabel = (owner: string, r: string, images: string[], visibility = "private") =>
+        `INSERT INTO labels (uri, owner_user_id, recipe_id, beverage, template, size, visibility, image_ids) VALUES ('https://b.test/l/' || uuidv7(), '${owner}', '${r}', 'beer', 'classic', 'bottle_12oz', '${visibility}', '{${images.join(",")}}')`;
+
+      // Bob can't put Ann's private image on his own public label, new or existing.
+      expect(await attempt(bob, newLabel(bob, bobsRecipe, [annsImage], "public"), [])).toBe(
+        "42501",
+      );
+      const bobsLabel = await one(
+        client,
+        `${newLabel(bob, bobsRecipe, [bobsImage], "public")} RETURNING id`,
+      );
+      expect(
+        await attempt(bob, "UPDATE labels SET image_ids = image_ids || $2::uuid WHERE id = $1", [
+          bobsLabel.id,
+          annsImage,
+        ]),
+      ).toBe("42501");
+      // A brewery Viewer can't attach the brewery's image; its Brewer can.
+      const catsRecipe = (await recipe(client, cat)).id;
+      expect(await attempt(cat, newLabel(cat, catsRecipe, [brewerysImage]), [])).toBe("42501");
+      expect(await attempt(bob, newLabel(bob, bobsRecipe, [brewerysImage]), [])).toBe(1);
+
+      // Ann attaches her own image to a public label: that shares it, as she chose.
+      expect(await attempt(ann, newLabel(ann, annsRecipe, [annsImage], "public"), [])).toBe(1);
+      await client.query(newLabel(ann, annsRecipe, [annsImage], "public"));
+      const seen = await asApp(client, cat, async () =>
+        (await client.query<{ id: string }>("SELECT id FROM uploads")).rows.map((r) => r.id),
+      );
+      expect(seen).toContain(annsImage);
+
+      // Someone Ann lets edit her label can change it without re-attaching her image.
+      const annsLabel = await one(client, `${newLabel(ann, annsRecipe, [annsImage])} RETURNING id`);
+      await client.query(
+        "INSERT INTO shares (resource_type, resource_id, to_user_id, level) VALUES ('label', $1, $2, 'edit')",
+        [annsLabel.id, bob],
+      );
+      expect(
+        await attempt(bob, "UPDATE labels SET template = 'modern' WHERE id = $1", [annsLabel.id]),
+      ).toBe(1);
+      expect(
+        await attempt(bob, "UPDATE labels SET image_ids = '{}' WHERE id = $1", [annsLabel.id]),
+      ).toBe(1);
+    });
+  });
+
+  it("lets users read their AI usage but only the accounting path write it", async () => {
+    await withClient(async (client) => {
+      await migrateUp(client);
+      const ann = (await user(client, 1)).id;
+      // The accounting path (the owning role here) reserves, then settles.
+      const req = await one(
+        client,
+        "INSERT INTO ai_requests (user_id, feature, model, reserved_micros) VALUES ($1, 'question', 'm', 500) RETURNING id",
+        [ann],
+      );
+      await client.query(
+        "UPDATE ai_requests SET actual_micros = 120, input_tokens = 10, output_tokens = 5, finished_at = now() WHERE id = $1",
+        [req.id],
+      );
+      const asAnn = (query: string, params: unknown[] = []) =>
+        asApp(client, ann, async () => {
+          await client.query("SAVEPOINT s");
+          try {
+            return (await client.query(query, params)).rowCount;
+          } catch (err) {
+            await client.query("ROLLBACK TO SAVEPOINT s");
+            return (err as { code?: string }).code;
+          }
+        });
+      expect(await asAnn("SELECT 1 FROM ai_requests WHERE id = $1", [req.id])).toBe(1);
+      expect(await asAnn("UPDATE ai_requests SET actual_micros = 0 WHERE id = $1", [req.id])).toBe(
+        0,
+      );
+      expect(await asAnn("UPDATE ai_requests SET at = now() - interval '40 days'")).toBe(0);
+      expect(await asAnn("DELETE FROM ai_requests")).toBe(0);
+      expect(
+        await asAnn(
+          "INSERT INTO ai_requests (user_id, feature, model) VALUES ($1, 'question', 'm')",
+          [ann],
+        ),
+      ).toBe("42501");
+      const row = await one<{ actual: string }>(
+        client,
+        "SELECT actual_micros AS actual FROM ai_requests WHERE id = $1",
+        [req.id],
+      );
+      expect(Number(row.actual)).toBe(120);
+    });
+  });
+
   it("rolls back with data in place and applies again", async () => {
     await withClient(async (client) => {
       await migrateUp(client);

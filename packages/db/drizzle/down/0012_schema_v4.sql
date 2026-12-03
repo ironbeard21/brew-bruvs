@@ -10,6 +10,9 @@ DROP TRIGGER batches_guard_cloud_ai ON batches;
 DROP TRIGGER recipes_guard_cloud_ai ON recipes;
 DROP FUNCTION app.guard_cloud_ai();
 DROP POLICY notes_subject_read ON notes;
+DROP TRIGGER labels_guard_images ON labels;
+DROP FUNCTION app.guard_label_images();
+DROP FUNCTION app.can_attach(uuid);
 DELETE FROM shares WHERE resource_type::text = 'label';
 CREATE OR REPLACE FUNCTION app.can_on(p_action text, p_kind shareable_type, p_id uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$

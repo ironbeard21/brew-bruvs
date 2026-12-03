@@ -263,7 +263,8 @@ CREATE TRIGGER labels_guard_change BEFORE UPDATE OF owner_user_id, owner_brewery
   ON labels FOR EACH ROW EXECUTE FUNCTION app.guard_change('label');--> statement-breakpoint
 
 -- Images: their owner and the owner's brewery manage them; anyone who can read a label that shows
--- one can read it (the subquery is held to the labels policies).
+-- one can read it (the subquery is held to the labels policies). That makes attaching an image to
+-- a label a way to share it, so the label trigger below checks every newly attached image.
 ALTER TABLE uploads ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY uploads_read ON uploads FOR SELECT USING (
   owner_user_id = app.user_id()
@@ -276,6 +277,31 @@ CREATE POLICY uploads_add ON uploads FOR INSERT WITH CHECK (
 CREATE POLICY uploads_remove ON uploads FOR DELETE USING (
   owner_user_id = app.user_id() OR app.role_allows(app.role_in(owner_brewery_id), 'edit')
 );--> statement-breakpoint
+-- Only an upload's owner, or someone who may edit its brewery's things, may attach it to a label.
+-- SECURITY DEFINER: it must see uploads the caller can't read.
+CREATE FUNCTION app.can_attach(p_upload uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM uploads u WHERE u.id = p_upload
+      AND (u.owner_user_id = app.user_id()
+        OR app.role_allows(app.role_in(u.owner_brewery_id), 'edit'))
+  )
+$$;--> statement-breakpoint
+-- Checks every image newly attached to a label for the server's role. Images already on the label
+-- stay, so an editor can change the rest of it. Policies can't see the old row, hence a trigger.
+CREATE FUNCTION app.guard_label_images() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF current_user = 'brew_app' AND EXISTS (
+    SELECT 1 FROM unnest(NEW.image_ids) AS a(id)
+    WHERE (TG_OP = 'INSERT' OR NOT a.id = ANY (OLD.image_ids)) AND NOT app.can_attach(a.id)
+  ) THEN
+    RAISE EXCEPTION 'only its owner can attach this image' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END
+$$;--> statement-breakpoint
+CREATE TRIGGER labels_guard_images BEFORE INSERT OR UPDATE OF image_ids ON labels
+  FOR EACH ROW EXECUTE FUNCTION app.guard_label_images();--> statement-breakpoint
 
 -- ── Notes about more things ───────────────────────────────────────────
 
@@ -330,12 +356,10 @@ BEGIN
       t || '_own', t);
   END LOOP;
 END $$;--> statement-breakpoint
--- AI requests count towards the spending cap, so users can't delete them.
+-- AI requests are the spending cap's ledger: users read their own, and only the accounting path
+-- (the owning role, or a SECURITY DEFINER function R11-12 adds) reserves and settles them.
 ALTER TABLE ai_requests ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY ai_requests_read ON ai_requests FOR SELECT USING (user_id = app.user_id());--> statement-breakpoint
-CREATE POLICY ai_requests_add ON ai_requests FOR INSERT WITH CHECK (user_id = app.user_id());--> statement-breakpoint
-CREATE POLICY ai_requests_change ON ai_requests FOR UPDATE
-  USING (user_id = app.user_id()) WITH CHECK (user_id = app.user_id());--> statement-breakpoint
 
 -- ── Admin only: AI providers ──────────────────────────────────────────
 

@@ -413,12 +413,13 @@ describe.skipIf(!TEST_DATABASE_URL)("row-level security on PostgreSQL", () => {
             add: await attempt(insert, [victim, ...params]),
           }));
           const own = userId === victim;
+          // AI requests are the spending cap's ledger: users only read their own.
+          const writes = own && table !== "ai_requests";
           const want = {
             read: own ? 1 : 0,
-            change: own ? 1 : 0,
-            // AI requests count towards the spending cap, so no one deletes them.
-            remove: own && table !== "ai_requests" ? 1 : 0,
-            add: own ? 1 : "42501",
+            change: writes ? 1 : 0,
+            remove: writes ? 1 : 0,
+            add: writes ? 1 : "42501",
           };
           if (JSON.stringify(got) !== JSON.stringify(want)) {
             seen.push(`${name} on ${table}: ${JSON.stringify(got)}`);
