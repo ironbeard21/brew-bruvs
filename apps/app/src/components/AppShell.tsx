@@ -39,7 +39,8 @@ export function AppShell({ children, title, subtitle }: AppShellProps) {
 
   const onCalculators = pathname === "/calculators";
   const onRecipes = pathname === "/recipes" || pathname.startsWith("/recipes/");
-  const onBatches = pathname === "/batches" || pathname.startsWith("/batches/");
+  const onBatches =
+    pathname === "/batches" || pathname.startsWith("/batches/") || pathname === "/labels";
   const onInventory = pathname === "/inventory" || pathname.startsWith("/inventory/");
   const onEquipment = pathname === "/equipment" || pathname.startsWith("/equipment/");
   const onBreweries = pathname === "/breweries" || pathname.startsWith("/breweries/");

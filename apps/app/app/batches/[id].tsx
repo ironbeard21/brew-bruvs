@@ -269,6 +269,13 @@ export default function BatchDetailScreen() {
               onPress={() => router.push(`/recipes/${batch.recipe.id}`)}
               testID="batch-open-recipe-button"
             />
+            <Button
+              label="Design label"
+              variant="secondary"
+              onPress={() => router.push(`/labels?batchId=${batch.id}`)}
+              accessibilityLabel={`Design print label for ${batch.name}`}
+              testID="batch-design-label-button"
+            />
             {canConnectDevice ? (
               <Button
                 label="Connect device"

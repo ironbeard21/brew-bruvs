@@ -86,13 +86,21 @@ export default function BatchesScreen() {
         <Card>
           <Banner
             tone="info"
-            message="You are currently in offline mode. Calculators work offline; connect to a server to log and track batches."
+            message="You are currently in offline mode. Calculators and the label designer work offline; connect to a server to log and track batches."
           />
-          <Button
-            label="Connect to server"
-            onPress={() => router.push("/connect")}
-            testID="batches-connect-button"
-          />
+          <View style={styles.toolbarRight}>
+            <Button
+              label="Connect to server"
+              onPress={() => router.push("/connect")}
+              testID="batches-connect-button"
+            />
+            <Button
+              label="Label designer"
+              variant="secondary"
+              onPress={() => router.push("/labels")}
+              testID="open-label-designer-button"
+            />
+          </View>
         </Card>
       </AppShell>
     );
@@ -140,26 +148,34 @@ export default function BatchesScreen() {
               />
             ) : null}
           </View>
-          {canStartInWorkspace ? (
+          <View style={styles.toolbarRight}>
             <Button
-              label={
-                showStartForm
-                  ? "Close"
-                  : activeBrewery
-                    ? `+ Start ${activeBrewery.name} Batch`
-                    : "+ Start Batch"
-              }
-              variant={showStartForm ? "secondary" : "primary"}
-              onPress={() => setShowStartForm((v) => !v)}
-              testID="new-batch-button"
-            />
-          ) : !signedIn ? (
-            <Button
-              label="Sign in to brew"
+              label="Label designer"
               variant="secondary"
-              onPress={() => router.push("/login")}
+              onPress={() => router.push("/labels")}
+              testID="open-label-designer-button"
             />
-          ) : null}
+            {canStartInWorkspace ? (
+              <Button
+                label={
+                  showStartForm
+                    ? "Close"
+                    : activeBrewery
+                      ? `+ Start ${activeBrewery.name} Batch`
+                      : "+ Start Batch"
+                }
+                variant={showStartForm ? "secondary" : "primary"}
+                onPress={() => setShowStartForm((v) => !v)}
+                testID="new-batch-button"
+              />
+            ) : !signedIn ? (
+              <Button
+                label="Sign in to brew"
+                variant="secondary"
+                onPress={() => router.push("/login")}
+              />
+            ) : null}
+          </View>
         </View>
 
         {signedIn && activeBrewery && !canStartInWorkspace ? (
@@ -328,6 +344,12 @@ const createStyles = (colors: ThemeColors) =>
       gap: spacing.sm,
     },
     toolbarLeft: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+    toolbarRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: spacing.sm,
+    },
     startBox: {
       padding: spacing.md,
       borderRadius: radii.md,
