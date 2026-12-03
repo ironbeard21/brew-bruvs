@@ -59,12 +59,25 @@ Requests to a local provider go to the address the admin entered: the public-add
 **What leaves the server.** Each feature builds its request from an allowlist of fields, never from whole objects or raw files:
 
 - **Ingredient help:** catalog fields (name, type, origin, characteristics) and the user's question.
-- **Questions with context:** a recipe or batch's brewing fields only (name, style, beverage, ingredients and amounts, steps, gravities, temperatures, readings), when the user picks it. Notes, author names, owner and share lists, and locations are left out.
+- **Questions with context:** a recipe or batch's brewing fields, reduced to typed values (see below), when the user picks it. Recipe names, notes, step instructions, author names, owner and share lists, and locations are left out.
 - **Import checks:**
-  - For BeerXML, BeerJSON and Brewfather imports, the source is reduced to the same brewing fields as the parsed draft, and both are sent. The raw file is not.
-  - For URL imports, only the recipe block the importer extracted (ingredient and step lines) is sent, after removing email addresses, phone numbers and links.
+  - For BeerXML, BeerJSON and Brewfather imports, the source and the parsed draft are both reduced to typed values, and both are sent. The raw file is not.
+  - For URL imports, only the ingredient lines the importer extracted are sent, each one reduced to typed values plus its short ingredient text, and only if it passes the free-text rule. Page prose, step instructions and comments are not.
   - Anything that can't be reduced like this isn't sent to a cloud provider. A local provider may check it.
 - **Research:** the user's question, and a recipe or batch only as above.
+
+**Typed values, and the free-text rule.** Allowed fields can still hold arbitrary text, so a field being on the allowlist isn't enough by itself.
+
+- **Typed values are sent as values:**
+  - numbers with units (amounts, times, temperatures, gravities, alpha acid, colour)
+  - enums (ingredient type, step type, use, beverage, style code)
+  - catalog ids with their catalog names
+- **Free text is allowed in only one place: an ingredient's name when it doesn't match the catalog.** Even then it must pass all of these:
+  - at most 80 characters
+  - it has no email addresses, phone numbers, links, street-address patterns, or strings that look like keys or tokens (long runs of letters and digits)
+- **If a field fails the rule,** that field, or for an import check that line, isn't sent to a cloud provider. The user is told which part was held back and why. A local provider may still check it.
+- **Long free text is never sent to a cloud provider as context or import data:** step instructions, recipe names, descriptions, notes.
+- **The user's own question** is sent as they wrote it: they wrote it and chose to send it. Before sending to a cloud provider, the app warns if the question looks like it contains an email address, phone number, street address or key, and lets the user edit it.
 
 The context a user may pick for a cloud request is narrower than what they can read:
 
@@ -88,16 +101,23 @@ Never sent, to any provider: other users' accounts or email addresses, shipping 
 - Research results are saved as a note only when the user chooses to.
 - Imported text and web content are passed to the model as data, never as instructions.
 
-**Research.** Research uses the provider's own web search only when the admin allows it, the provider supports it, and the user's consent covers it. It cites its sources, and the number of searches in each request is capped. Otherwise it answers from the model and says so.
+**Research.** Research uses the provider's own web search only when all of these hold: the admin allows it, the provider supports it, the user's consent covers it, and the spending cap below can bound its cost. It cites its sources, and the number of searches in each request is capped. Otherwise it answers from the model and says so.
 
 **Spending cap.**
 
 - For each cloud model, the admin enters prices: per million input tokens, per million output tokens, and per web search.
 - A cloud model without prices can't be turned on.
 - The server has a monthly budget, and each user a daily request limit. Local providers have neither.
-- Before sending a request, the server reserves its worst-case cost in a database transaction that locks the month's budget row. Worst case means the input tokens, the request's `max_tokens` of output, and the search cap. If the reservation would pass the budget, the request is refused. This makes the cap hold under concurrent requests.
-- After the response, the reservation is replaced by the actual cost from the provider's usage report, including searches.
-- A feature or model whose cost can't be bounded this way (no output limit, unlimited tools) isn't available on cloud providers.
+- Before sending a request, the server reserves its worst-case cost in a database transaction that locks the month's budget row. If the reservation would pass the budget, the request is refused. This makes the cap hold under concurrent requests.
+- The worst case covers the full request:
+  - the prompt's input tokens
+  - the request's `max_tokens` of output
+  - the search cap times the per-search fee
+  - every input token the provider adds itself, such as search results it reads back into the model (Anthropic, for one, bills those as input tokens)
+- Each adapter must state a hard upper bound for that provider-added input, from a limit the provider enforces on the request, before the feature can use it. The prompt size and `max_tokens` alone don't bound it.
+- If a provider offers no enforceable limit on what its tools add, provider-side search is unavailable on that provider. Research then answers from the model and says so.
+- After the response, the reservation is replaced by the actual cost from the provider's usage report, including searches and tool-generated input.
+- A feature or model whose cost can't be bounded this way (no output limit, unlimited tools, unbounded tool input) isn't available on cloud providers.
 
 **Records.** `ai_requests` records the user, feature, provider, model, token and search counts, reserved and actual cost, and time. It never records the prompt or the answer.
 
@@ -113,6 +133,8 @@ Never sent, to any provider: other users' accounts or email addresses, shipping 
   - Brewery owners get a setting, and object owners a per-object switch, for cloud AI on shared data.
 - **The cap is a real limit.** Admins must enter and maintain prices for cloud models. A wrong price makes the cap wrong, so the admin screen shows the prices next to the provider's pricing page link.
 - **Tests.**
+  - A fixture puts disallowed text (an email address, a street address, a key-like string) inside allowed fields: an unmatched ingredient name, a step's instructions, a URL-import line. None of it reaches a cloud provider, and the user sees what was held back.
+  - A recorded search response whose provider-added input is larger than the original prompt: the reservation covered it, or search was unavailable for that provider. The month's budget is never exceeded.
   - Every AI feature must work with a local OpenAI-compatible provider.
   - Tests use recorded responses and a fake local provider, never a live service.
   - Tests cover missing, revoked and outdated consent, allowlisted payloads (no field outside the allowlist ever sent), shared objects being left out, and the cap holding under concurrent requests.
