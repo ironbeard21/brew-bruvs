@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Brew-Bruvs brewing math. Inputs and outputs are SI units and specific gravity.
+export * from "./beer-secondary.ts";
 export * from "./carbonation.ts";
 export * from "./color.ts";
 export * from "./density.ts";

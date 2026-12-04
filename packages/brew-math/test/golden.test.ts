@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import * as brewMath from "../src/index.ts";
+import beerSecondaryCases from "./golden/beer-secondary.json" with { type: "json" };
 import carbonationCases from "./golden/carbonation.json" with { type: "json" };
 import colorCases from "./golden/color.json" with { type: "json" };
 import dilutionCases from "./golden/dilution.json" with { type: "json" };
@@ -28,3 +29,4 @@ runGolden(brewMath, ibuCases as Golden);
 runGolden(brewMath, colorCases as Golden);
 runGolden(brewMath, meadWineCases as Golden);
 runGolden(brewMath, recipeCases as Golden);
+runGolden(brewMath, beerSecondaryCases as Golden);
