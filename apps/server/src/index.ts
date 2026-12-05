@@ -2,12 +2,13 @@
 // Start-up: config, logger, database, routes. Jobs join in later tasks.
 import { APP_ROLE, checkRowSecurity, createDb } from "@brew-bruvs/db";
 import { serve } from "@hono/node-server";
-import { createApp } from "./app.ts";
+import { createApp, OPENAPI_INFO } from "./app.ts";
 import { createOidc } from "./auth/oidc.ts";
 import { loadConfig } from "./config.ts";
 import { createLogger } from "./logger.ts";
 import { createActivityService } from "./services/activity.ts";
 import { createAuthService } from "./services/auth.ts";
+import { createBackupService } from "./services/backups.ts";
 import { createBatchService } from "./services/batches.ts";
 import { createBreweryService } from "./services/breweries.ts";
 import { createBrewfatherService } from "./services/brewfather.ts";
@@ -51,6 +52,11 @@ const app = createApp({
   webhooks: webhooks,
   sharing: createSharingService(db),
   activity: createActivityService(db),
+  // Image storage (R11-09) plugs in as `files`; until then, a backup with images is refused.
+  backups: createBackupService(db, {
+    baseUrl: config.baseUrl,
+    serverVersion: OPENAPI_INFO.info.version,
+  }),
   auth: {
     auth: createAuthService(db, { baseUrl: config.baseUrl, signupMode: config.signupMode }),
     oidc:
