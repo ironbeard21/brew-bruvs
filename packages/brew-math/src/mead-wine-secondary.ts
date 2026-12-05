@@ -117,8 +117,9 @@ export function backsweetenToGravity(input: {
 }
 
 /**
- * Water as a mass fraction of raw fruit, from USDA FoodData Central (SR Legacy, nutrient 255
- * "Water", g per 100 g ÷ 100), public domain; the same foods (fdcId) as FRUIT_SUGAR_FRACTION.
+ * Water as a mass fraction of raw fruit, from USDA FoodData Central SR Legacy (April 2018),
+ * nutrient 1051 "Water" (legacy nutrient number 255), g per 100 g ÷ 100, public domain; the
+ * same foods (fdcId) as FRUIT_SUGAR_FRACTION. Strawberries, raw: fdcId 167762, 90.95 g.
  */
 export const FRUIT_WATER_FRACTION: Record<Fruit, number> = {
   apricot: 0.8635,
@@ -222,7 +223,8 @@ function ogForAbv(abvPct: number, finalSg: number, formula: "standard" | "altern
  * backsweetenToGravity. Feeding above the yeast's alcohol tolerance leaves the last sugar
  * unfermented. Volume 0.1–100,000 L, before and after; OG 1.000–1.200; final gravity 0.980–1.200; target ABV
  * 0–25%; sweetener 1.001–1.600; feeds 1–20 (whole); the required OG must stay at or below
- * 1.200 and above `og`.
+ * 1.200 and above `og`. Show the user which formula was used and check the result with the
+ * same one.
  */
 export function stepFeed(input: {
   volumeL: number;
@@ -271,33 +273,61 @@ export function stepFeed(input: {
   });
 }
 
+/** Hot Mix Sparkolloid NF limit, 4 lb per 1,000 US gal, in g/L (about 0.479). */
+const HOT_MIX_MAX_G_PER_L = (4 * KG_PER_LB * 1000) / (1000 * L_PER_US_GALLON);
+
 /**
- * Published dose ranges per litre for wine fining agents ("g" or "mL" per L; 1 g/hL =
- * 0.01 g/L). Doses are set by bench trial; these are the starting ranges.
- * - Bentonite: 0.1–1.0 g/L, "typical bentonite addition rates trialled" (AWRI, "Conducting
- *   a bentonite fining trial").
- * - Chitosan: 3–10 g/hL for Qi'Up XC (Scott Laboratories 2024 Winemaking Handbook, p. 122),
- *   hydrated in 10 times its weight of water; the OIV Code of Oenological Practices
- *   (II.3.2.12) caps chitosan at 100 g/hL (`maxPerL`). Home "liquid chitosan" is a solution
- *   of unstated strength: use its label rate with doseForVolume.
+ * Published dose ranges per litre for named fining products ("g" or "mL" per L; 1 g/hL =
+ * 0.01 g/L). Doses are set by bench trial; these are the starting ranges. Amounts are of the
+ * product as sold (grams of dry powder, mL of liquid); how to hydrate or make a slurry is
+ * product-specific, so follow that product's sheet. For any other product, or a kit with its
+ * own directions, put the label rate through doseForVolume.
+ * - Bentonite: 0.1–1.0 g/L of dry bentonite, "typical bentonite addition rates trialled"
+ *   (AWRI, "Conducting a bentonite fining trial"). AWRI's trial uses a 5% w/v slurry; product
+ *   sheets give their own water ratio and hydration time.
+ * - Chitosan: 3–10 g/hL of dry Qi'Up XC (Scott Laboratories 2024 Winemaking Handbook,
+ *   p. 122), hydrated in 10 times its weight of water; the OIV Code of Oenological Practices
+ *   (II.3.2.12) caps chitosan at 100 g/hL (`legalMaxPerL`). Home "liquid chitosan" is a
+ *   solution of unstated strength: use its kit label with doseForVolume.
  * - Kieselsol (silica sol): 20–100 mL/hL for Gelocolle (Scott Laboratories 2024 Winemaking
  *   Handbook, p. 124). Paired with chitosan, kieselsol goes in first and chitosan after it
  *   (supplier instructions; one sheet says 2 hours later).
- * - Sparkolloid: no rate from an open or primary source could be confirmed, so `null`; use
- *   the label rate with doseForVolume.
+ * - Hot Mix Sparkolloid NF: up to 4 lb per 1,000 US gal (about 0.48 g/L) in wine (Scott
+ *   Laboratories, Hot Mix Sparkolloid NF technical data sheet). The sheet gives only the
+ *   limit, so the range starts at 0.
+ * - Cold Mix Sparkolloid: 12–24 g/hL trial rate for settling juice before fermentation, not
+ *   for finished wine (Scott Laboratories, "Underripe Fruit: White & Rosé", static settling
+ *   table).
  */
 export const FINING_AGENT = {
-  bentonite: { unit: "g", minPerL: 0.1, maxPerL: 1.0 },
-  chitosan: { unit: "g", minPerL: 0.03, maxPerL: 0.1, legalMaxPerL: 1 },
-  kieselsol: { unit: "mL", minPerL: 0.2, maxPerL: 1.0 },
-  sparkolloid: null,
+  bentonite: { product: "dry bentonite", unit: "g", minPerL: 0.1, maxPerL: 1.0 },
+  chitosan: {
+    product: "Qi'Up XC (dry)",
+    unit: "g",
+    minPerL: 0.03,
+    maxPerL: 0.1,
+    legalMaxPerL: 1,
+  },
+  kieselsol: { product: "Gelocolle", unit: "mL", minPerL: 0.2, maxPerL: 1.0 },
+  "sparkolloid-hot-mix": {
+    product: "Hot Mix Sparkolloid NF",
+    unit: "g",
+    minPerL: 0,
+    maxPerL: HOT_MIX_MAX_G_PER_L,
+  },
+  "sparkolloid-cold-mix-juice": {
+    product: "Cold Mix Sparkolloid (juice settling)",
+    unit: "g",
+    minPerL: 0.12,
+    maxPerL: 0.24,
+  },
 } as const;
 export type FiningAgent = keyof typeof FINING_AGENT;
 
 /**
- * Amount of a fining agent for `volumeL` at the low and high ends of its published range
- * (FINING_AGENT; amount = rate × volume, in the agent's unit). An agent with no published
- * rate is an error: use the label rate with doseForVolume. Volume 0.1–100,000 L.
+ * Amount of a fining product for `volumeL` at the low and high ends of its published range
+ * (FINING_AGENT; amount = rate × volume, in the product's unit). For a label rate use
+ * doseForVolume. Volume 0.1–100,000 L.
  */
 export function finingDose(
   agent: FiningAgent,
@@ -306,39 +336,39 @@ export function finingDose(
   const err = outside("Volume", volumeL, 0.1, 100000);
   if (err) return fail(err);
   const row = FINING_AGENT[agent];
-  if (row === null)
-    return fail("No published rate for this agent; use the label rate", "invalid_input");
   return ok({ minAmount: row.minPerL * volumeL, maxAmount: row.maxPerL * volumeL, unit: row.unit });
 }
 
-/** Days in an average month (365.25 / 12), to put contact times in one unit. */
-const DAYS_PER_MONTH = 365.25 / 12;
+/** Days in an average month (365.25 / 12 = 30.4375); OAK's month-based times use it. */
+export const DAYS_PER_MONTH = 365.25 / 12;
 
 /**
- * Oak alternatives in wine: dose (g/L) and contact time (days), from Petrozziello, Nardi,
- * Asproudi, Cravero & Bonello, "Chemistry and Technology of Wine Aging with Oak Chips", in
- * Chemistry and Biochemistry of Winemaking, Wine Stabilization and Aging, IntechOpen (2021),
- * doi:10.5772/intechopen.93529, CC BY 3.0:
+ * Oak alternatives in wine: dose (g/L) and contact time (days). These are wine data, from
+ * Petrozziello, Nardi, Asproudi, Cravero & Bonello, "Chemistry and Technology of Wine Aging
+ * with Oak Chips", in Chemistry and Biochemistry of Winemaking, Wine Stabilization and Aging,
+ * IntechOpen (2021), doi:10.5772/intechopen.93529, CC BY 3.0:
  * - powder: 0.5–2 g/L, 15 days to 4 months
- * - chips: 0.5–4 g/L for whites, 1–6 g/L for reds ("2 g/L a balanced ... usual dosage"),
- *   4–6 weeks ("to a few months, depending on the size")
+ * - chips in white wine: 0.5–4 g/L; in red wine: 1–6 g/L ("2 g/L a balanced ... usual
+ *   dosage"). 28–42 days (4–6 weeks) is the short-contact window; the chapter says contact
+ *   runs "to a few months, depending on the size", so larger chips take longer.
  * - cubes (also beans, blocks, dominoes, small spheres): 2–4 g/L, 1–6 months
  * - staves (the smaller staves, ministaves and sticks): 1–5 g/L, about 6–12 months
- * Months are 365.25 / 12 days. No open source gives rates for mead or cider, or for spirals
- * (sold by count; follow the label).
+ * Months become days at DAYS_PER_MONTH (an average month). No open source gives rates for
+ * mead or cider, or for spirals: use the maker's rate, by weight with doseForVolume or by
+ * count with oakPieces.
  */
 export const OAK = {
   powder: { minGPerL: 0.5, maxGPerL: 2, minDays: 15, maxDays: 4 * DAYS_PER_MONTH },
-  "chips-white": { minGPerL: 0.5, maxGPerL: 4, minDays: 28, maxDays: 42 },
-  "chips-red": { minGPerL: 1, maxGPerL: 6, minDays: 28, maxDays: 42 },
+  "chips-white-wine": { minGPerL: 0.5, maxGPerL: 4, minDays: 28, maxDays: 42 },
+  "chips-red-wine": { minGPerL: 1, maxGPerL: 6, minDays: 28, maxDays: 42 },
   cubes: { minGPerL: 2, maxGPerL: 4, minDays: DAYS_PER_MONTH, maxDays: 6 * DAYS_PER_MONTH },
   staves: { minGPerL: 1, maxGPerL: 5, minDays: 6 * DAYS_PER_MONTH, maxDays: 12 * DAYS_PER_MONTH },
 } as const;
 export type OakForm = keyof typeof OAK;
 
 /**
- * Grams of oak for `volumeL` at the low and high ends of the published range for its form,
- * with the published contact time (OAK). For one chosen rate use doseForVolume.
+ * Grams of oak for `volumeL` at the low and high ends of the published wine range for its
+ * form, with the published contact time (OAK). For one chosen rate use doseForVolume.
  * Volume 0.1–100,000 L.
  */
 export function oakDose(
@@ -349,4 +379,23 @@ export function oakDose(
   if (err) return fail(err);
   const { minGPerL, maxGPerL, minDays, maxDays } = OAK[form];
   return ok({ minGrams: minGPerL * volumeL, maxGrams: maxGPerL * volumeL, minDays, maxDays });
+}
+
+/**
+ * Oak pieces (spirals, sticks, cubes sold by count) for `volumeL`, scaling the maker's
+ * count direction ("`labelPieces` per `labelVolumeL`") in proportion:
+ * pieces = labelPieces × volumeL / labelVolumeL. Not rounded; round up or down by taste.
+ * Label pieces 0–1,000; volumes 0.1–100,000 L.
+ */
+export function oakPieces(input: {
+  labelPieces: number;
+  labelVolumeL: number;
+  volumeL: number;
+}): CalcResult<number> {
+  const { labelPieces, labelVolumeL, volumeL } = input;
+  const err =
+    outside("Label pieces", labelPieces, 0, 1000) ??
+    outside("Label volume", labelVolumeL, 0.1, 100000) ??
+    outside("Volume", volumeL, 0.1, 100000);
+  return err ? fail(err) : ok((labelPieces * volumeL) / labelVolumeL);
 }
