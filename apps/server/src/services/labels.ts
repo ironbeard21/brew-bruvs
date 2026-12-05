@@ -129,7 +129,10 @@ async function subjectOf(tx: Tx, user: User, input: LabelInput) {
   };
 }
 
-/** The attach trigger (migration 0012) refuses images the user doesn't own: a clean 403. */
+/**
+ * The attach trigger (migrations 0012 and 0013) refuses images the user doesn't own, and images
+ * deleted while being attached: a clean 403 or 404.
+ */
 async function attaching<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
@@ -137,13 +140,14 @@ async function attaching<T>(run: () => Promise<T>): Promise<T> {
     if (pgCode(err) === "42501") {
       throw new ApiError(403, "image_not_yours", "Only an image's owner can put it on a label");
     }
+    if (pgCode(err) === "23503") throw new ApiError(404, "not_found", "Image not found");
     throw err;
   }
 }
 
 const unique = (ids: string[] | undefined) => (ids ? [...new Set(ids)] : undefined);
 
-async function authorizeLabel(tx: Tx, user: User, action: Action, id: string) {
+async function authorizeLabel(tx: Tx, user: User | null, action: Action, id: string) {
   const query = tx.select().from(labels).where(eq(labels.id, id));
   // Check first, then lock: under row-level security a locking read skips rows the user can read
   // but not change, which would turn a 403 into a 404.
@@ -222,10 +226,10 @@ export function createLabelService(db: Db, { baseUrl }: { baseUrl: string }) {
       });
     },
 
+    /** Anyone can read a public label, signed in or not. */
     async get(viewer: User | null, id: string) {
-      const user = signedIn(viewer);
-      const row = await authorizeLabel(db, user, "read", id);
-      return { ...view(row), can: await allowedActions(db, user, "label", row) };
+      const row = await authorizeLabel(db, viewer, "read", id);
+      return { ...view(row), can: await allowedActions(db, viewer, "label", row) };
     },
 
     async update(viewer: User | null, id: string, patch: LabelPatch) {

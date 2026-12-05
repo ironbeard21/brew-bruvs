@@ -2592,7 +2592,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a label */
+        /** Read a label; public ones need no sign-in */
         get: operations["getLabel"];
         put?: never;
         post?: never;
@@ -10468,15 +10468,6 @@ export interface operations {
             };
             /** @description Error */
             400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            401: {
                 headers: {
                     [name: string]: unknown;
                 };

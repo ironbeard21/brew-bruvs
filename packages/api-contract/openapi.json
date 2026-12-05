@@ -14796,7 +14796,7 @@
           }
         ],
         "operationId": "getLabel",
-        "summary": "Read a label",
+        "summary": "Read a label; public ones need no sign-in",
         "parameters": [
           {
             "schema": {
@@ -14820,16 +14820,6 @@
             }
           },
           "400": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
             "description": "Error",
             "content": {
               "application/json": {
