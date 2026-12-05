@@ -59,7 +59,7 @@ export function createDb(connectionString: string, opts: { role?: string } = {})
 
 export type Db = ReturnType<typeof createDb>["db"];
 
-/** Tables whose rows row-level security protects (migrations 0009 and 0012). */
+/** Tables whose rows row-level security protects (migrations 0009, 0012 and 0013). */
 export const PROTECTED_TABLES = [
   "recipes",
   "recipe_versions",
@@ -86,6 +86,7 @@ export const PROTECTED_TABLES = [
   "ai_providers",
   "ai_consents",
   "ai_requests",
+  "ai_budget_months",
 ] as const;
 
 /**

@@ -2,6 +2,7 @@
 // Reads and validates environment variables. Nothing else in the server reads process.env.
 import { resolve } from "node:path";
 import { z } from "zod";
+import { type Keyring, parseKeyring } from "./secrets/keyring.ts";
 
 export const DEFAULT_SOURCE_URL = "https://github.com/ironbeard21/brew-bruvs";
 
@@ -30,6 +31,13 @@ const schema = z
     OIDC_ISSUER: optional,
     OIDC_CLIENT_ID: optional,
     OIDC_CLIENT_SECRET: optional,
+    SERVER_SECRET_KEYS: optional,
+    AI_ANTHROPIC_API_KEY: optional,
+    AI_OPENAI_API_KEY: optional,
+    // US dollars a month across every cloud AI request; 0 refuses them all.
+    AI_MONTHLY_BUDGET_USD: z.coerce.number().min(0).max(1_000_000).default(0),
+    AI_DAILY_REQUESTS_PER_USER: z.coerce.number().int().min(0).default(50),
+    AI_TIMEOUT_SECONDS: z.coerce.number().int().min(1).max(600).default(120),
   })
   .refine(
     (e) => {
@@ -57,6 +65,18 @@ export interface Config {
   /** Take the client address from X-Forwarded-For (set by the reverse proxy). */
   trustProxy: boolean;
   oidc: { issuer: string; clientId: string; clientSecret: string } | undefined;
+  /** SERVER_SECRET_KEYS; undefined refuses to store any secret in the database. */
+  keyring: Keyring | undefined;
+  ai: AiConfig;
+}
+
+export interface AiConfig {
+  /** Keys from the environment, used only with the provider's own official host. */
+  envKeys: { anthropic: string | undefined; openai: string | undefined };
+  monthlyBudgetMicros: number;
+  /** Cloud requests per user per UTC day. */
+  dailyRequestsPerUser: number;
+  timeoutMs: number;
 }
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
@@ -80,5 +100,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       e.OIDC_ISSUER && e.OIDC_CLIENT_ID && e.OIDC_CLIENT_SECRET
         ? { issuer: e.OIDC_ISSUER, clientId: e.OIDC_CLIENT_ID, clientSecret: e.OIDC_CLIENT_SECRET }
         : undefined,
+    keyring: parseKeyring(e.SERVER_SECRET_KEYS),
+    ai: {
+      envKeys: { anthropic: e.AI_ANTHROPIC_API_KEY, openai: e.AI_OPENAI_API_KEY },
+      monthlyBudgetMicros: Math.round(e.AI_MONTHLY_BUDGET_USD * 1_000_000),
+      dailyRequestsPerUser: e.AI_DAILY_REQUESTS_PER_USER,
+      timeoutMs: e.AI_TIMEOUT_SECONDS * 1000,
+    },
   };
 }

@@ -2,6 +2,7 @@
 // Start-up: config, logger, database, routes. Jobs join in later tasks.
 import { APP_ROLE, checkRowSecurity, createDb } from "@brew-bruvs/db";
 import { serve } from "@hono/node-server";
+import { createAiService } from "./ai/service.ts";
 import { createApp } from "./app.ts";
 import { createOidc } from "./auth/oidc.ts";
 import { loadConfig } from "./config.ts";
@@ -32,6 +33,11 @@ await checkRowSecurity(db);
 // Jobs (the webhook worker) act for no user, so they run as the owner (ADR-0011).
 const jobs = createDb(config.databaseUrl);
 const webhooks = createWebhookService(db, undefined, jobs.db);
+// The AI spending ledger is kept by the owner, as jobs are (ADR-0013; migration 0012).
+const ai = createAiService(db, jobs.db, { keyring: config.keyring, ai: config.ai });
+// ADR-0012 rotation: saved AI keys move to the keyring's first key before anything uses them.
+const rotated = await ai.rotateKeys();
+if (rotated.rewrapped || rotated.unreadable) logger.info("AI provider keys checked", rotated);
 const profiles = createEquipmentProfileService(db, { baseUrl: config.baseUrl });
 const app = createApp({
   logger,
@@ -51,6 +57,7 @@ const app = createApp({
   webhooks: webhooks,
   sharing: createSharingService(db),
   activity: createActivityService(db),
+  ai,
   auth: {
     auth: createAuthService(db, { baseUrl: config.baseUrl, signupMode: config.signupMode }),
     oidc:

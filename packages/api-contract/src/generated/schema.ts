@@ -2515,6 +2515,552 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The AI providers that are on, and your consent to each. 404 while AI is off */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description AI is on */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            providers: components["schemas"]["AiProvider"][];
+                        };
+                    };
+                };
+                /** @description Error */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/consents/{providerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Agree to send these categories of data to this provider */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    providerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiConsent"];
+                };
+            };
+            responses: {
+                /** @description Agreed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Withdraw your consent: nothing more is sent to this provider for you */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    providerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Withdrawn */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AI providers. Keys are never returned */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Providers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiProviderAdmin"][];
+                    };
+                };
+                /** @description Error */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Add an AI provider (off unless enabled) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiProviderCreate"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiProviderAdmin"];
+                    };
+                };
+                /** @description Error */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/providers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an AI provider, its saved key and users' consents to it */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change an AI provider. Changing its kind, URL or locality asks users to agree again */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiProviderPatch"];
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiProviderAdmin"];
+                    };
+                };
+                /** @description Error */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/admin/ai/providers/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test the connection by listing the provider's models (costs nothing) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiProviderTest"];
+                    };
+                };
+                /** @description Error */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This month's cloud AI spending against the budget (AI_MONTHLY_BUDGET_USD) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Budget */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiBudget"];
+                    };
+                };
+                /** @description Error */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2525,6 +3071,9 @@ export interface components {
                 code: string;
                 /** @example Not found */
                 message: string;
+                details?: {
+                    [key: string]: unknown;
+                };
             };
         };
         /** @description The recipe document stored with each recipe version. SI units; lines may omit catalogId. */
@@ -3866,6 +4415,122 @@ export interface components {
             status: components["schemas"]["BatchStatus"] & (string | null);
             /** @description The item's or member's name */
             name: string | null;
+        };
+        AiProvider: {
+            /** Format: uuid */
+            providerId: string;
+            providerName: string;
+            /** @enum {string} */
+            locality: "cloud" | "local";
+            model: string;
+            dataCategories: ("catalog_ingredients" | "questions" | "recipe_values" | "import_ingredient_lines")[];
+            webSearchOffered: boolean;
+            consentVersion: number;
+            features: ("ingredient_help" | "import_check" | "question" | "research")[];
+            /** @enum {string} */
+            consent: "missing" | "current" | "outdated";
+            webSearchConsented: boolean;
+        };
+        AiConsent: {
+            /** @description The provider's consentVersion you were shown */
+            consentVersion: number;
+            dataCategories: ("catalog_ingredients" | "questions" | "recipe_values" | "import_ingredient_lines")[];
+            webSearch: boolean;
+        };
+        AiProviderAdmin: {
+            name: string;
+            /** @enum {string} */
+            kind: "anthropic" | "openai_compatible";
+            /** @enum {string} */
+            locality: "cloud" | "local";
+            /**
+             * Format: uri
+             * @description Anthropic: https://api.anthropic.com. Chat Completions: the URL before /chat/completions, e.g. https://api.openai.com/v1 or http://ollama.lan:11434/v1
+             */
+            baseUrl: string;
+            model: string;
+            enabled: boolean;
+            features: ("ingredient_help" | "import_check" | "question" | "research")[];
+            webSearchAllowed: boolean;
+            /** @description US dollars per million input tokens × 1,000,000 */
+            inputMicrosPerMillionTokens: number | null;
+            /** @description US dollars per million output tokens × 1,000,000 */
+            outputMicrosPerMillionTokens: number | null;
+            /** @description US dollars per web search × 1,000,000 */
+            searchMicros: number | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Whether this kind of provider can bound a search's cost; if not, search isn't used */
+            webSearchAvailable: boolean;
+            /** @description Local, or a cloud endpoint whose bill can be bounded (the provider's own API). Only these can be turned on */
+            costBounded: boolean;
+            /** @enum {string} */
+            key: "saved" | "environment" | "none" | "unreadable";
+            consentRevision: number;
+            createdAt: string;
+            updatedAt: string;
+        };
+        AiProviderCreate: {
+            name: string;
+            /** @enum {string} */
+            kind: "anthropic" | "openai_compatible";
+            /** @enum {string} */
+            locality: "cloud" | "local";
+            /**
+             * Format: uri
+             * @description Anthropic: https://api.anthropic.com. Chat Completions: the URL before /chat/completions, e.g. https://api.openai.com/v1 or http://ollama.lan:11434/v1
+             */
+            baseUrl: string;
+            model: string;
+            /** @default false */
+            enabled: boolean;
+            /** @default [] */
+            features: ("ingredient_help" | "import_check" | "question" | "research")[];
+            /** @default false */
+            webSearchAllowed: boolean;
+            /** @default null */
+            inputMicrosPerMillionTokens: number | null;
+            /** @default null */
+            outputMicrosPerMillionTokens: number | null;
+            /** @default null */
+            searchMicros: number | null;
+            /** @description Saved encrypted, never returned. null removes it */
+            apiKey?: string | null;
+        };
+        AiProviderPatch: {
+            name?: string;
+            /** @enum {string} */
+            kind?: "anthropic" | "openai_compatible";
+            /** @enum {string} */
+            locality?: "cloud" | "local";
+            /**
+             * Format: uri
+             * @description Anthropic: https://api.anthropic.com. Chat Completions: the URL before /chat/completions, e.g. https://api.openai.com/v1 or http://ollama.lan:11434/v1
+             */
+            baseUrl?: string;
+            model?: string;
+            enabled?: boolean;
+            features?: ("ingredient_help" | "import_check" | "question" | "research")[];
+            webSearchAllowed?: boolean;
+            /** @description US dollars per million input tokens × 1,000,000 */
+            inputMicrosPerMillionTokens?: number | null;
+            /** @description US dollars per million output tokens × 1,000,000 */
+            outputMicrosPerMillionTokens?: number | null;
+            /** @description US dollars per web search × 1,000,000 */
+            searchMicros?: number | null;
+            /** @description Saved encrypted, never returned. null removes it */
+            apiKey?: string | null;
+        };
+        AiProviderTest: {
+            ok: boolean;
+            modelFound: boolean;
+            error: string | null;
+        };
+        AiBudget: {
+            monthlyBudgetMicros: number;
+            /** @description Settled costs plus the worst case of requests in flight */
+            committedMicros: number;
+            dailyRequestsPerUser: number;
         };
     };
     responses: never;

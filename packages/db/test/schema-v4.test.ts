@@ -402,6 +402,8 @@ describe.skipIf(!connectionString)("schema v4 on Postgres (TEST_DATABASE_URL)", 
       );
       await note(client, ann, { equipment_item_id: kit.id });
 
+      // Later migrations first, down to v4.
+      expect(await rollbackLatest(client)).toBe("0013_ai_accounting");
       expect(await rollbackLatest(client)).toBe("0012_schema_v4");
       expect((await client.query("SELECT 1 FROM shares")).rowCount).toBe(0);
       // The note is kept, as a note about its owner.

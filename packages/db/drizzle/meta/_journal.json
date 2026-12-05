@@ -92,6 +92,13 @@
       "when": 1796318630529,
       "tag": "0012_schema_v4",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796485216105,
+      "tag": "0013_ai_accounting",
+      "breakpoints": true
     }
   ]
 }
