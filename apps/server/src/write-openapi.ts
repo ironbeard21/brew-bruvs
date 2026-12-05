@@ -9,6 +9,7 @@ import { recipeContentJsonSchema } from "./contracts/recipe-content.ts";
 import { createLogger } from "./logger.ts";
 import { createActivityService } from "./services/activity.ts";
 import { createAuthService } from "./services/auth.ts";
+import { createBackupService } from "./services/backups.ts";
 import { createBatchService } from "./services/batches.ts";
 import { createBreweryService } from "./services/breweries.ts";
 import { createBrewfatherService } from "./services/brewfather.ts";
@@ -47,6 +48,7 @@ const app = createApp({
   webhooks: createWebhookService(db),
   sharing: createSharingService(db),
   activity: createActivityService(db),
+  backups: createBackupService(db, { baseUrl, serverVersion: OPENAPI_INFO.info.version }),
   auth: {
     auth: createAuthService(db, { baseUrl, signupMode: "invite" }),
     oidc: undefined,
