@@ -420,12 +420,15 @@ def step(v, og, fg, abv, s, n, formula="alternate"):
 AWRI = "AWRI, 'Conducting a bentonite fining trial': typical rates trialled 0.1-1.0 g/L"
 SCOTT_CHITOSAN = "Scott Laboratories 2024 Winemaking Handbook p.122: Qi'Up XC chitosan 3-10 g/hL"
 SCOTT_SILICA = "Scott Laboratories 2024 Winemaking Handbook p.124: Gelocolle silica sol 20-100 mL/hL"
-FINING = {"bentonite": ("g", 0.1, 1.0, AWRI), "chitosan": ("g", 0.03, 0.1, SCOTT_CHITOSAN), "kieselsol": ("mL", 0.2, 1.0, SCOTT_SILICA)}
+SCOTT_HOT = "Scott Laboratories, Hot Mix Sparkolloid NF TDS: up to 4 lb/1,000 US gal (4 x 453.59237 g / 3785.411784 L)"
+SCOTT_COLD = "Scott Laboratories, 'Underripe Fruit: White & Rose' settling table: Cold Mix Sparkolloid 12-24 g/hL (juice)"
+FINING = {"bentonite": ("g", 0.1, 1.0, AWRI), "chitosan": ("g", 0.03, 0.1, SCOTT_CHITOSAN), "kieselsol": ("mL", 0.2, 1.0, SCOTT_SILICA),
+          "sparkolloid-hot-mix": ("g", 0, 4 * 453.59237 / 3785.411784, SCOTT_HOT), "sparkolloid-cold-mix-juice": ("g", 0.12, 0.24, SCOTT_COLD)}
 MONTH = 365.25 / 12
 PETRO = "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0)"
 OAK_PY = {"powder": (0.5, 2, 15, 4 * MONTH, "powder 0.5-2 g/L, 15 days to 4 months"),
-          "chips-white": (0.5, 4, 28, 42, "chips 0.5-4 g/L whites, 4-6 weeks"),
-          "chips-red": (1, 6, 28, 42, "chips 1-6 g/L reds, 4-6 weeks"),
+          "chips-white-wine": (0.5, 4, 28, 42, "chips 0.5-4 g/L whites, 4-6 weeks short contact"),
+          "chips-red-wine": (1, 6, 28, 42, "chips 1-6 g/L reds, 4-6 weeks short contact"),
           "cubes": (2, 4, MONTH, 6 * MONTH, "cubes 2-4 g/L, 1-6 months"),
           "staves": (1, 5, 6 * MONTH, 12 * MONTH, "small staves 1-5 g/L, 6-12 months")}
 mws = {
@@ -468,7 +471,12 @@ mws = {
                    case(["kieselsol", 100], {"minAmount": 20, "maxAmount": 100, "unit": "mL"}, 1e-9, SCOTT_SILICA + ": 1 hL")],
     "oakDose": [case([form, v], {"minGrams": lo * v, "maxGrams": hi * v, "minDays": d0, "maxDays": d1}, 1e-9, f"{PETRO}: {txt}")
                 for form, (lo, hi, d0, d1, txt) in OAK_PY.items() for v in (19, 225)] +
-               [case(["chips-red", 0.1], {"minGrams": 0.1, "maxGrams": 0.6, "minDays": 28, "maxDays": 42}, 1e-9, f"{PETRO}: chips 1-6 g/L reds")],
+               [case(["chips-red-wine", 0.1], {"minGrams": 0.1, "maxGrams": 0.6, "minDays": 28, "maxDays": 42}, 1e-9, f"{PETRO}: chips 1-6 g/L reds")],
+    "oakPieces": [case([{"labelPieces": p, "labelVolumeL": lv, "volumeL": v}], p * v / lv, 1e-9, src)
+                  for p, lv, v, src in ((1, 5 * 3.785411784, 6 * 3.785411784, "maker's count direction scaled by volume: 1 spiral per 5 US gal, 6 US gal batch = 1.2"),
+                                        (2, 23, 11.5, "maker's count direction scaled by volume: 2 sticks per 23 L, half batch = 1"),
+                                        (1, 3.785411784, 225, "maker's count direction scaled by volume: 1 piece per US gal into a 225 L barrel"),
+                                        (0, 19, 19, "no pieces on the label gives none"))],
 }
 write("mead-wine-secondary", mws)
 

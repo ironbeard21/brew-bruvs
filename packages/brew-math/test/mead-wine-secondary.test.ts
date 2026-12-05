@@ -7,12 +7,14 @@ import { abvAlternate, abvStandard } from "../src/gravity.ts";
 import { HONEY_PPG } from "../src/mead-wine.ts";
 import {
   backsweetenToGravity,
+  DAYS_PER_MONTH,
   FINING_AGENT,
   FRUIT_WATER_FRACTION,
   finingDose,
   fruitAdditionMeadWine,
   OAK,
   oakDose,
+  oakPieces,
   SWEETENER_SG,
   stepFeed,
   WATER_KG_PER_L,
@@ -36,6 +38,7 @@ const feed = {
   sweetenerSg: SWEETENER_SG.honey,
   feeds: 3,
 };
+const pieces = { labelPieces: 1, labelVolumeL: 19, volumeL: 23 };
 
 const cases: [string, () => CalcResult<unknown>, string][] = [
   ["backsweeten: no volume", () => backsweetenToGravity({ ...sweet, volumeL: 0 }), "Volume"],
@@ -160,8 +163,14 @@ const cases: [string, () => CalcResult<unknown>, string][] = [
     "Final volume",
   ],
   ["finingDose: no volume", () => finingDose("bentonite", 0), "Volume"],
-  ["finingDose: Sparkolloid has no published rate", () => finingDose("sparkolloid", 19), "label"],
   ["oakDose: no volume", () => oakDose("cubes", 0), "Volume"],
+  [
+    "oakPieces: negative label count",
+    () => oakPieces({ ...pieces, labelPieces: -1 }),
+    "Label pieces",
+  ],
+  ["oakPieces: label volume of 0", () => oakPieces({ ...pieces, labelVolumeL: 0 }), "Label volume"],
+  ["oakPieces: no volume", () => oakPieces({ ...pieces, volumeL: 0 }), "Volume"],
 ];
 
 describe("mead, wine and cider secondary out-of-range inputs", () => {
@@ -172,11 +181,6 @@ describe("mead, wine and cider secondary out-of-range inputs", () => {
       if (!result.ok) expect(result.error.message).toContain(message);
     });
   }
-
-  it("Sparkolloid's missing rate is invalid input, not out of range", () => {
-    const result = finingDose("sparkolloid", 19);
-    expect(!result.ok && result.error.code).toBe("invalid_input");
-  });
 });
 
 describe("round trips", () => {
@@ -248,20 +252,45 @@ describe("mead, wine and cider secondary reference values", () => {
     }
   });
 
-  it("fining ranges are AWRI (bentonite) and the Scott Labs 2024 handbook; OIV caps chitosan at 100 g/hL", () => {
+  it("fining ranges are AWRI (bentonite) and Scott Labs product rates; OIV caps chitosan at 100 g/hL", () => {
     expect(FINING_AGENT).toEqual({
-      bentonite: { unit: "g", minPerL: 0.1, maxPerL: 1.0 },
-      chitosan: { unit: "g", minPerL: 0.03, maxPerL: 0.1, legalMaxPerL: 1 },
-      kieselsol: { unit: "mL", minPerL: 0.2, maxPerL: 1.0 },
-      sparkolloid: null,
+      bentonite: { product: "dry bentonite", unit: "g", minPerL: 0.1, maxPerL: 1.0 },
+      chitosan: {
+        product: "Qi'Up XC (dry)",
+        unit: "g",
+        minPerL: 0.03,
+        maxPerL: 0.1,
+        legalMaxPerL: 1,
+      },
+      kieselsol: { product: "Gelocolle", unit: "mL", minPerL: 0.2, maxPerL: 1.0 },
+      "sparkolloid-hot-mix": {
+        product: "Hot Mix Sparkolloid NF",
+        unit: "g",
+        minPerL: 0,
+        maxPerL: (4 * KG_PER_LB * 1000) / (1000 * L_PER_US_GALLON),
+      },
+      "sparkolloid-cold-mix-juice": {
+        product: "Cold Mix Sparkolloid (juice settling)",
+        unit: "g",
+        minPerL: 0.12,
+        maxPerL: 0.24,
+      },
     });
+    // Scott Labs rounds the Hot Mix limit to about 0.48 g/L.
+    expect(FINING_AGENT["sparkolloid-hot-mix"].maxPerL).toBeCloseTo(0.48, 2);
   });
 
-  it("oak ranges are Petrozziello et al. 2021", () => {
+  it("oak ranges are Petrozziello et al. 2021 wine data, months at 365.25 / 12 days", () => {
     const month = 365.25 / 12;
+    expect(DAYS_PER_MONTH).toBe(30.4375);
     expect(OAK.powder).toEqual({ minGPerL: 0.5, maxGPerL: 2, minDays: 15, maxDays: 4 * month });
-    expect(OAK["chips-white"]).toEqual({ minGPerL: 0.5, maxGPerL: 4, minDays: 28, maxDays: 42 });
-    expect(OAK["chips-red"]).toEqual({ minGPerL: 1, maxGPerL: 6, minDays: 28, maxDays: 42 });
+    expect(OAK["chips-white-wine"]).toEqual({
+      minGPerL: 0.5,
+      maxGPerL: 4,
+      minDays: 28,
+      maxDays: 42,
+    });
+    expect(OAK["chips-red-wine"]).toEqual({ minGPerL: 1, maxGPerL: 6, minDays: 28, maxDays: 42 });
     expect(OAK.cubes).toEqual({ minGPerL: 2, maxGPerL: 4, minDays: month, maxDays: 6 * month });
     expect(OAK.staves).toEqual({
       minGPerL: 1,

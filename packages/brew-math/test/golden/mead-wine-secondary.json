@@ -523,6 +523,66 @@
       "source": "Scott Laboratories 2024 Winemaking Handbook p.124: Gelocolle silica sol 20-100 mL/hL"
     },
     {
+      "args": ["sparkolloid-hot-mix", 19],
+      "expected": {
+        "minAmount": 0,
+        "maxAmount": 9.106808476084144,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories, Hot Mix Sparkolloid NF TDS: up to 4 lb/1,000 US gal (4 x 453.59237 g / 3785.411784 L)"
+    },
+    {
+      "args": ["sparkolloid-hot-mix", 0.1],
+      "expected": {
+        "minAmount": 0.0,
+        "maxAmount": 0.047930570926758655,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories, Hot Mix Sparkolloid NF TDS: up to 4 lb/1,000 US gal (4 x 453.59237 g / 3785.411784 L)"
+    },
+    {
+      "args": ["sparkolloid-hot-mix", 1000],
+      "expected": {
+        "minAmount": 0,
+        "maxAmount": 479.3057092675865,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories, Hot Mix Sparkolloid NF TDS: up to 4 lb/1,000 US gal (4 x 453.59237 g / 3785.411784 L)"
+    },
+    {
+      "args": ["sparkolloid-cold-mix-juice", 19],
+      "expected": {
+        "minAmount": 2.28,
+        "maxAmount": 4.56,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories, 'Underripe Fruit: White & Rose' settling table: Cold Mix Sparkolloid 12-24 g/hL (juice)"
+    },
+    {
+      "args": ["sparkolloid-cold-mix-juice", 0.1],
+      "expected": {
+        "minAmount": 0.012,
+        "maxAmount": 0.024,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories, 'Underripe Fruit: White & Rose' settling table: Cold Mix Sparkolloid 12-24 g/hL (juice)"
+    },
+    {
+      "args": ["sparkolloid-cold-mix-juice", 1000],
+      "expected": {
+        "minAmount": 120.0,
+        "maxAmount": 240.0,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories, 'Underripe Fruit: White & Rose' settling table: Cold Mix Sparkolloid 12-24 g/hL (juice)"
+    },
+    {
       "args": ["bentonite", 23],
       "expected": {
         "minAmount": 2.3,
@@ -567,7 +627,7 @@
       "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): powder 0.5-2 g/L, 15 days to 4 months"
     },
     {
-      "args": ["chips-white", 19],
+      "args": ["chips-white-wine", 19],
       "expected": {
         "minGrams": 9.5,
         "maxGrams": 76,
@@ -575,10 +635,10 @@
         "maxDays": 42
       },
       "tolerance": 1e-9,
-      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 0.5-4 g/L whites, 4-6 weeks"
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 0.5-4 g/L whites, 4-6 weeks short contact"
     },
     {
-      "args": ["chips-white", 225],
+      "args": ["chips-white-wine", 225],
       "expected": {
         "minGrams": 112.5,
         "maxGrams": 900,
@@ -586,10 +646,10 @@
         "maxDays": 42
       },
       "tolerance": 1e-9,
-      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 0.5-4 g/L whites, 4-6 weeks"
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 0.5-4 g/L whites, 4-6 weeks short contact"
     },
     {
-      "args": ["chips-red", 19],
+      "args": ["chips-red-wine", 19],
       "expected": {
         "minGrams": 19,
         "maxGrams": 114,
@@ -597,10 +657,10 @@
         "maxDays": 42
       },
       "tolerance": 1e-9,
-      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 1-6 g/L reds, 4-6 weeks"
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 1-6 g/L reds, 4-6 weeks short contact"
     },
     {
-      "args": ["chips-red", 225],
+      "args": ["chips-red-wine", 225],
       "expected": {
         "minGrams": 225,
         "maxGrams": 1350,
@@ -608,7 +668,7 @@
         "maxDays": 42
       },
       "tolerance": 1e-9,
-      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 1-6 g/L reds, 4-6 weeks"
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 1-6 g/L reds, 4-6 weeks short contact"
     },
     {
       "args": ["cubes", 19],
@@ -655,7 +715,7 @@
       "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): small staves 1-5 g/L, 6-12 months"
     },
     {
-      "args": ["chips-red", 0.1],
+      "args": ["chips-red-wine", 0.1],
       "expected": {
         "minGrams": 0.1,
         "maxGrams": 0.6,
@@ -664,6 +724,56 @@
       },
       "tolerance": 1e-9,
       "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 1-6 g/L reds"
+    }
+  ],
+  "oakPieces": [
+    {
+      "args": [
+        {
+          "labelPieces": 1,
+          "labelVolumeL": 18.92705892,
+          "volumeL": 22.712470703999998
+        }
+      ],
+      "expected": 1.2,
+      "tolerance": 1e-9,
+      "source": "maker's count direction scaled by volume: 1 spiral per 5 US gal, 6 US gal batch = 1.2"
+    },
+    {
+      "args": [
+        {
+          "labelPieces": 2,
+          "labelVolumeL": 23,
+          "volumeL": 11.5
+        }
+      ],
+      "expected": 1.0,
+      "tolerance": 1e-9,
+      "source": "maker's count direction scaled by volume: 2 sticks per 23 L, half batch = 1"
+    },
+    {
+      "args": [
+        {
+          "labelPieces": 1,
+          "labelVolumeL": 3.785411784,
+          "volumeL": 225
+        }
+      ],
+      "expected": 59.4387117805834,
+      "tolerance": 1e-9,
+      "source": "maker's count direction scaled by volume: 1 piece per US gal into a 225 L barrel"
+    },
+    {
+      "args": [
+        {
+          "labelPieces": 0,
+          "labelVolumeL": 19,
+          "volumeL": 19
+        }
+      ],
+      "expected": 0.0,
+      "tolerance": 1e-9,
+      "source": "no pieces on the label gives none"
     }
   ]
 }
