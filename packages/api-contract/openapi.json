@@ -4457,6 +4457,10 @@
             "type": "boolean",
             "description": "Whether this kind of provider can bound a search's cost; if not, search isn't used"
           },
+          "costBounded": {
+            "type": "boolean",
+            "description": "Local, or a cloud endpoint whose bill can be bounded (the provider's own API). Only these can be turned on"
+          },
           "key": {
             "type": "string",
             "enum": ["saved", "environment", "none", "unreadable"]
@@ -4485,6 +4489,7 @@
           "searchMicros",
           "id",
           "webSearchAvailable",
+          "costBounded",
           "key",
           "consentRevision",
           "createdAt",

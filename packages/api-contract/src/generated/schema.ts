@@ -4462,6 +4462,8 @@ export interface components {
             id: string;
             /** @description Whether this kind of provider can bound a search's cost; if not, search isn't used */
             webSearchAvailable: boolean;
+            /** @description Local, or a cloud endpoint whose bill can be bounded (the provider's own API). Only these can be turned on */
+            costBounded: boolean;
             /** @enum {string} */
             key: "saved" | "environment" | "none" | "unreadable";
             consentRevision: number;

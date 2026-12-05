@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { type Db, schema } from "@brew-bruvs/db";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { AiConfig } from "../config.ts";
-import { ApiError } from "../errors.ts";
+import { ApiError, pgCode } from "../errors.ts";
 import type { Keyring } from "../secrets/keyring.ts";
 import {
   type Adapter,
@@ -241,9 +241,19 @@ export function createAiService(db: Db, system: Db, deps: AiDeps) {
     };
   }
 
-  /** Enabled providers, read as the owner: users can't read the admin settings themselves. */
-  const enabledProviders = () =>
-    system.select().from(aiProviders).where(eq(aiProviders.enabled, true));
+  /** Local, or a cloud endpoint whose bill the adapter can bound. Nothing else is ever called. */
+  const costBounded = (p: Pick<Provider, "kind" | "locality" | "baseUrl">) =>
+    p.locality === "local" ||
+    adapterFor(p.kind, adapterOptions).boundedCloudHosts.includes(new URL(p.baseUrl).hostname);
+
+  /**
+   * Enabled providers that may be called, read as the owner: users can't read the admin
+   * settings themselves.
+   */
+  const enabledProviders = async () =>
+    (await system.select().from(aiProviders).where(eq(aiProviders.enabled, true))).filter(
+      costBounded,
+    );
 
   async function providerFor(feature: AiFeature): Promise<Provider> {
     const provider = (await enabledProviders()).find((p) =>
@@ -253,12 +263,19 @@ export function createAiService(db: Db, system: Db, deps: AiDeps) {
     return provider;
   }
 
-  /** Cloud traffic only over https; one enabled provider per feature; a cloud model with prices. */
-  async function checkEnable(p: ProviderInput, id: string) {
+  /** Cloud traffic only over https, and a cloud model only with a bounded bill and prices. */
+  function checkEnable(p: ProviderInput) {
     if (p.locality === "cloud" && new URL(p.baseUrl).protocol !== "https:") {
       throw new ApiError(400, "validation_error", "A cloud provider's URL must use https");
     }
     if (!p.enabled) return;
+    if (!costBounded(p)) {
+      throw new ApiError(
+        400,
+        "cloud_cost_unbounded",
+        "This cloud endpoint's cost can't be bounded, so it can't be turned on. Use the provider's own API (api.anthropic.com, api.openai.com) or a local server",
+      );
+    }
     if (
       p.locality === "cloud" &&
       (p.inputMicrosPerMillionTokens === null ||
@@ -271,16 +288,18 @@ export function createAiService(db: Db, system: Db, deps: AiDeps) {
         "A cloud model needs prices for input and output tokens (and for searches, if allowed) before it can be turned on",
       );
     }
-    const others = await db
-      .select({ name: aiProviders.name, features: aiProviders.features })
-      .from(aiProviders)
-      .where(and(eq(aiProviders.enabled, true), sql`${aiProviders.id} <> ${id}`));
-    const taken = p.features.filter((f) => others.some((o) => o.features.includes(f)));
-    if (taken.length) {
+  }
+
+  /** The database keeps one enabled provider per feature (migration 0013's trigger). */
+  async function writing<T>(write: Promise<T>): Promise<T> {
+    try {
+      return await write;
+    } catch (err) {
+      if (pgCode(err) !== "23505") throw err;
       throw new ApiError(
         409,
         "feature_taken",
-        `Another provider already answers: ${taken.join(", ")}`,
+        "Another enabled provider already answers one of these features",
       );
     }
   }
@@ -297,6 +316,7 @@ export function createAiService(db: Db, system: Db, deps: AiDeps) {
       features: p.features as AiFeature[],
       webSearchAllowed: p.webSearchAllowed,
       webSearchAvailable: searchAvailable(p),
+      costBounded: costBounded(p),
       inputMicrosPerMillionTokens: p.inputMicrosPerMillionTokens,
       outputMicrosPerMillionTokens: p.outputMicrosPerMillionTokens,
       searchMicros: p.searchMicros,
@@ -336,6 +356,14 @@ export function createAiService(db: Db, system: Db, deps: AiDeps) {
    * can't pass the budget together; checks the user's daily limit under the same lock.
    */
   async function reserve(userId: string, p: Provider, feature: AiFeature, micros: number) {
+    // No budget set (the default) refuses every cloud call, a free model's too.
+    if (deps.ai.monthlyBudgetMicros <= 0) {
+      throw new ApiError(
+        429,
+        "ai_budget_exhausted",
+        "This server has no AI budget for cloud models (AI_MONTHLY_BUDGET_USD)",
+      );
+    }
     return system.transaction(async (tx) => {
       await tx
         .insert(aiBudgetMonths)
@@ -421,11 +449,13 @@ export function createAiService(db: Db, system: Db, deps: AiDeps) {
 
     async createProvider(input: ProviderInput) {
       const id = randomUUID();
-      await checkEnable(input, id);
-      const [row] = await db
-        .insert(aiProviders)
-        .values({ id, ...settings(input), ...sealKey(id, input.apiKey) })
-        .returning();
+      checkEnable(input);
+      const [row] = await writing(
+        db
+          .insert(aiProviders)
+          .values({ id, ...settings(input), ...sealKey(id, input.apiKey) })
+          .returning(),
+      );
       return adminView(row as Provider);
     },
 
@@ -433,22 +463,24 @@ export function createAiService(db: Db, system: Db, deps: AiDeps) {
       const old = await adminGet(id);
       const given = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
       const next = { ...old, ...given } as unknown as ProviderInput;
-      await checkEnable(next, id);
+      checkEnable(next);
       // Users agree again when the provider changes under them (ADR-0013).
       const reconsent =
         next.kind !== old.kind ||
         next.baseUrl !== old.baseUrl ||
         next.locality !== old.locality ||
         (next.webSearchAllowed && !old.webSearchAllowed);
-      const [row] = await db
-        .update(aiProviders)
-        .set({
-          ...settings(next),
-          ...sealKey(id, patch.apiKey),
-          ...(reconsent && { consentRevision: old.consentRevision + 1 }),
-        })
-        .where(eq(aiProviders.id, id))
-        .returning();
+      const [row] = await writing(
+        db
+          .update(aiProviders)
+          .set({
+            ...settings(next),
+            ...sealKey(id, patch.apiKey),
+            ...(reconsent && { consentRevision: old.consentRevision + 1 }),
+          })
+          .where(eq(aiProviders.id, id))
+          .returning(),
+      );
       return adminView(row as Provider);
     },
 
