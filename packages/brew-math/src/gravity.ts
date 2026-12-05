@@ -26,6 +26,14 @@ export function abvAlternate(og: number, fg: number): CalcResult<number> {
   return err ? fail(err) : ok(((76.08 * (og - fg)) / (1.775 - og)) * (fg / 0.794));
 }
 
+/**
+ * ABV % using the alternate formula for high-gravity brews (OG > 1.070) and the
+ * standard formula otherwise. Single source of truth for recipes and labels.
+ */
+export function abv(og: number, fg: number): CalcResult<number> {
+  return (og > 1.07 ? abvAlternate : abvStandard)(og, fg);
+}
+
 /** Apparent attenuation %: (OG − FG) / (OG − 1) × 100. */
 export function apparentAttenuation(og: number, fg: number): CalcResult<number> {
   const err = checkGravities(og, fg) ?? (og <= 1 ? "Original gravity must be above 1.000" : null);

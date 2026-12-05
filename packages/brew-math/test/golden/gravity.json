@@ -1,4 +1,30 @@
 {
+  "abv": [
+    {
+      "args": [1.05, 1.01],
+      "expected": 5.25,
+      "tolerance": 1e-9,
+      "source": "standard formula at OG <= 1.070: (1.050 − 1.010) × 131.25"
+    },
+    {
+      "args": [1.07, 1.014],
+      "expected": 7.35,
+      "tolerance": 1e-9,
+      "source": "standard formula at boundary OG = 1.070: (1.070 − 1.014) × 131.25"
+    },
+    {
+      "args": [1.09, 1.02],
+      "expected": 9.987519535200144,
+      "tolerance": 1e-9,
+      "source": "alternate formula above OG 1.070 (matches abvAlternate golden case)"
+    },
+    {
+      "args": [1.12, 1.0],
+      "expected": 17.55455996308191,
+      "tolerance": 1e-9,
+      "source": "alternate formula above OG 1.070 (matches abvAlternate golden case)"
+    }
+  ],
   "abvStandard": [
     {
       "args": [1.05, 1.01],

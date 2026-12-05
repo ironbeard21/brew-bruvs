@@ -2,7 +2,7 @@
 // Recipe-level estimates: original and final gravity, ABV, bitterness and colour from a recipe's
 // ingredients, and where the results sit against a style's ranges.
 import { moreySrm } from "./color.ts";
-import { abvAlternate, abvStandard } from "./gravity.ts";
+import { abv } from "./gravity.ts";
 import { type HopAddition, totalIbu } from "./ibu.ts";
 import { type CalcResult, fail, ok, outside } from "./result.ts";
 import { ebcToSrm, kgToLb, litersToGallons, srmToEbc, srmToLovibond } from "./units.ts";
@@ -105,8 +105,8 @@ export function recipeStats(input: {
   if (!og.ok) return og;
   const fg = estimateFg(og.value, input.attenuationPct);
   if (!fg.ok) return fg;
-  const abv = (og.value > 1.07 ? abvAlternate : abvStandard)(og.value, fg.value);
-  if (!abv.ok) return abv;
+  const abvResult = abv(og.value, fg.value);
+  if (!abvResult.ok) return abvResult;
 
   const boilErr = outside("Boil volume", boilVolumeL, volumeL, 100000);
   if (boilErr) return fail(boilErr);
@@ -125,7 +125,7 @@ export function recipeStats(input: {
   return ok({
     og: og.value,
     fg: fg.value,
-    abvPct: abv.value,
+    abvPct: abvResult.value,
     ibu: ibu.value,
     colorSrm: srm.value,
     colorEbc: srmToEbc(srm.value),
