@@ -17,6 +17,14 @@ describe("loadConfig", () => {
       signupMode: "invite",
       trustProxy: false,
       oidc: undefined,
+      // AI is off by default: no keys, no budget.
+      keyring: undefined,
+      ai: {
+        envKeys: { anthropic: undefined, openai: undefined },
+        monthlyBudgetMicros: 0,
+        dailyRequestsPerUser: 50,
+        timeoutMs: 120_000,
+      },
     });
   });
 

@@ -4,12 +4,14 @@ import { asUser } from "@brew-bruvs/db";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
+import type { AiService } from "./ai/service.ts";
 import { type AppEnv, sessionMiddleware } from "./auth/middleware.ts";
 import { DEFAULT_SOURCE_URL } from "./config.ts";
 import { RecipeContent } from "./contracts/recipe-content.ts";
 import { ApiError, ErrorSchema, errorBody } from "./errors.ts";
 import type { Logger } from "./logger.ts";
 import { registerAdminRoutes } from "./routes/admin.ts";
+import { registerAiRoutes } from "./routes/ai.ts";
 import { type AuthRouteDeps, registerAuthRoutes } from "./routes/auth.ts";
 import { registerBackupRoutes } from "./routes/backups.ts";
 import { registerBatchRoutes } from "./routes/batches.ts";
@@ -73,6 +75,7 @@ export interface AppDeps {
   sharing: SharingService;
   activity: ActivityService;
   backups: BackupService;
+  ai: AiService;
 }
 
 export function createApp(deps: AppDeps) {
@@ -141,6 +144,7 @@ export function createApp(deps: AppDeps) {
   registerWebhookRoutes(app, deps.webhooks);
   registerSharingRoutes(app, { sharing, activity });
   registerBackupRoutes(app, deps.backups);
+  registerAiRoutes(app, deps.ai);
   app.doc31(OPENAPI_PATH, OPENAPI_INFO);
 
   if (webDir) {
@@ -157,7 +161,9 @@ export function createApp(deps: AppDeps) {
   app.notFound((c) => c.json(errorBody("not_found", "Not found"), 404));
 
   app.onError((err, c) => {
-    if (err instanceof ApiError) return c.json(errorBody(err.code, err.message), err.status);
+    if (err instanceof ApiError) {
+      return c.json(errorBody(err.code, err.message, err.details), err.status);
+    }
     if (err instanceof HTTPException) {
       return c.json(errorBody("http_error", err.message || "Request failed"), err.status);
     }

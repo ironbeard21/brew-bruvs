@@ -4,6 +4,7 @@
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createDb } from "@brew-bruvs/db";
+import { createAiService } from "./ai/service.ts";
 import { createApp, OPENAPI_INFO } from "./app.ts";
 import { recipeContentJsonSchema } from "./contracts/recipe-content.ts";
 import { createLogger } from "./logger.ts";
@@ -49,6 +50,15 @@ const app = createApp({
   sharing: createSharingService(db),
   activity: createActivityService(db),
   backups: createBackupService(db, { baseUrl, serverVersion: OPENAPI_INFO.info.version }),
+  ai: createAiService(db, db, {
+    keyring: undefined,
+    ai: {
+      envKeys: { anthropic: undefined, openai: undefined },
+      monthlyBudgetMicros: 0,
+      dailyRequestsPerUser: 0,
+      timeoutMs: 1,
+    },
+  }),
   auth: {
     auth: createAuthService(db, { baseUrl, signupMode: "invite" }),
     oidc: undefined,
