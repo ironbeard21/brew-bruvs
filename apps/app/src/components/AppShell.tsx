@@ -45,7 +45,10 @@ export function AppShell({ children, title, subtitle }: AppShellProps) {
   const onEquipment = pathname === "/equipment" || pathname.startsWith("/equipment/");
   const onBreweries = pathname === "/breweries" || pathname.startsWith("/breweries/");
   const onSettings =
-    pathname === "/settings" || pathname === "/admin" || pathname === "/integrations";
+    pathname === "/settings" ||
+    pathname === "/admin" ||
+    pathname === "/integrations" ||
+    pathname === "/backups";
   const onAbout = pathname === "/about";
   const onServer = pathname === "/connect" || pathname === "/login";
 
