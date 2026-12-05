@@ -25,7 +25,7 @@ RUN --mount=type=cache,target=/pnpm/store pnpm \
 
 FROM node:26-bookworm-slim AS runtime
 WORKDIR /srv/brew-bruvs
-ENV NODE_ENV=production PORT=8080 WEB_DIR=/srv/brew-bruvs/web
+ENV NODE_ENV=production PORT=8080 WEB_DIR=/srv/brew-bruvs/web UPLOAD_DIR=/srv/brew-bruvs/uploads
 COPY --from=production-dependencies /workspace/ ./
 COPY --from=build --chmod=u=rwX,go=rX /workspace/packages/brew-math/src/ packages/brew-math/src/
 COPY --from=build --chmod=u=rwX,go=rX /workspace/packages/catalog-seed/src/ packages/catalog-seed/src/
@@ -36,6 +36,8 @@ COPY --from=build /workspace/packages/db/src/ packages/db/src/
 COPY --from=build /workspace/packages/db/drizzle/ packages/db/drizzle/
 COPY --from=build /workspace/apps/server/dist/ apps/server/dist/
 COPY --from=build /workspace/apps/app/dist/ web/
+# Owned by node so a new Compose volume mounted here starts out writable by the app.
+RUN mkdir uploads && chown node:node uploads
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=5s --timeout=3s --start-period=15s --retries=5 \

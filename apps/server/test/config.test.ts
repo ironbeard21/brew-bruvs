@@ -11,6 +11,7 @@ describe("loadConfig", () => {
       port: 8080,
       logLevel: "info",
       webDir: undefined,
+      uploadDir: resolve("data/uploads"),
       databaseUrl: "postgres://db/brew",
       baseUrl: "https://brew.example",
       sourceUrl: "https://github.com/ironbeard21/brew-bruvs",
@@ -48,6 +49,7 @@ describe("loadConfig", () => {
 
   it("resolves a relative WEB_DIR against the working directory", () => {
     expect(loadConfig({ ...required, WEB_DIR: "web" }).webDir).toBe(resolve("web"));
+    expect(loadConfig({ ...required, UPLOAD_DIR: "img" }).uploadDir).toBe(resolve("img"));
   });
 
   it("rejects bad values with the variable name in the message", () => {

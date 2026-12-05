@@ -17,10 +17,12 @@ import { createDeviceService } from "./services/device-readings.ts";
 import { createEquipmentItemService } from "./services/equipment-items.ts";
 import { createEquipmentProfileService } from "./services/equipment-profiles.ts";
 import { createInventoryService } from "./services/inventory.ts";
+import { createLabelService } from "./services/labels.ts";
 import { createNoteService } from "./services/notes.ts";
 import { createRecipeFileService } from "./services/recipe-files.ts";
 import { createRecipeService } from "./services/recipes.ts";
 import { createSharingService } from "./services/sharing.ts";
+import { createUploadService } from "./services/uploads.ts";
 import { createWebhookService } from "./services/webhooks.ts";
 
 const out = process.argv[2];
@@ -47,6 +49,8 @@ const app = createApp({
   webhooks: createWebhookService(db),
   sharing: createSharingService(db),
   activity: createActivityService(db),
+  labels: createLabelService(db, { baseUrl }),
+  uploads: createUploadService(db, { dir: "/unused" }),
   auth: {
     auth: createAuthService(db, { baseUrl, signupMode: "invite" }),
     oidc: undefined,

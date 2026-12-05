@@ -19,9 +19,11 @@ import { registerDeviceRoutes } from "./routes/device-readings.ts";
 import { registerEquipmentItemRoutes } from "./routes/equipment-items.ts";
 import { registerHealthRoutes } from "./routes/health.ts";
 import { registerInventoryRoutes } from "./routes/inventory.ts";
+import { registerLabelRoutes } from "./routes/labels.ts";
 import { registerRecipeFileRoutes } from "./routes/recipe-files.ts";
 import { registerRecipeRoutes } from "./routes/recipes.ts";
 import { registerSharingRoutes } from "./routes/sharing.ts";
+import { registerUploadRoutes } from "./routes/uploads.ts";
 import { registerWebhookRoutes } from "./routes/webhooks.ts";
 import type { ActivityService } from "./services/activity.ts";
 import type { BatchService } from "./services/batches.ts";
@@ -32,10 +34,12 @@ import type { DeviceService } from "./services/device-readings.ts";
 import type { EquipmentItemService } from "./services/equipment-items.ts";
 import type { EquipmentProfileService } from "./services/equipment-profiles.ts";
 import type { InventoryService } from "./services/inventory.ts";
+import type { LabelService } from "./services/labels.ts";
 import type { NoteService } from "./services/notes.ts";
 import type { RecipeFileService } from "./services/recipe-files.ts";
 import type { RecipeService } from "./services/recipes.ts";
 import type { SharingService } from "./services/sharing.ts";
+import type { UploadService } from "./services/uploads.ts";
 
 import type { WebhookService } from "./services/webhooks.ts";
 
@@ -70,6 +74,8 @@ export interface AppDeps {
   webhooks: WebhookService;
   sharing: SharingService;
   activity: ActivityService;
+  labels: LabelService;
+  uploads: UploadService;
 }
 
 export function createApp(deps: AppDeps) {
@@ -137,6 +143,8 @@ export function createApp(deps: AppDeps) {
   registerDeviceRoutes(app, deps.devices, auth.trustProxy);
   registerWebhookRoutes(app, deps.webhooks);
   registerSharingRoutes(app, { sharing, activity });
+  registerLabelRoutes(app, deps.labels);
+  registerUploadRoutes(app, deps.uploads);
   app.doc31(OPENAPI_PATH, OPENAPI_INFO);
 
   if (webDir) {

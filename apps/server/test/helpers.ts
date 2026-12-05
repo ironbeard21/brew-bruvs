@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Builds the app for tests: offline (no database) or against a fresh migrated Postgres database.
 import { strictEqual } from "node:assert";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { APP_ROLE, createDb, migrateUp } from "@brew-bruvs/db";
 import { withTestDatabase } from "@brew-bruvs/db/testing";
 import { Client } from "pg";
@@ -17,10 +20,12 @@ import { createDeviceService } from "../src/services/device-readings.ts";
 import { createEquipmentItemService } from "../src/services/equipment-items.ts";
 import { createEquipmentProfileService } from "../src/services/equipment-profiles.ts";
 import { createInventoryService } from "../src/services/inventory.ts";
+import { createLabelService } from "../src/services/labels.ts";
 import { createNoteService } from "../src/services/notes.ts";
 import { createRecipeFileService } from "../src/services/recipe-files.ts";
 import { createRecipeService } from "../src/services/recipes.ts";
 import { createSharingService } from "../src/services/sharing.ts";
+import { createUploadService } from "../src/services/uploads.ts";
 import { createWebhookService } from "../src/services/webhooks.ts";
 
 export const BASE_URL = "http://brew.test";
@@ -34,6 +39,8 @@ interface TestAppOptions {
   readRecipeUrl?: Parameters<typeof createRecipeFileService>[1];
   fetchBrewfather?: Parameters<typeof createBrewfatherService>[1];
   webhookSender?: Parameters<typeof createWebhookService>[1];
+  /** Where uploaded images go; a fresh temporary folder by default. */
+  uploadDir?: string;
 }
 
 function deps(db: ReturnType<typeof createDb>["db"], opts: TestAppOptions = {}): AppDeps {
@@ -56,6 +63,10 @@ function deps(db: ReturnType<typeof createDb>["db"], opts: TestAppOptions = {}):
     webhooks: createWebhookService(db, opts.webhookSender),
     sharing: createSharingService(db),
     activity: createActivityService(db),
+    labels: createLabelService(db, { baseUrl }),
+    uploads: createUploadService(db, {
+      dir: opts.uploadDir ?? mkdtempSync(join(tmpdir(), "brew-uploads-")),
+    }),
     auth: {
       auth: createAuthService(db, { baseUrl, signupMode }),
       oidc: opts.oidc,
