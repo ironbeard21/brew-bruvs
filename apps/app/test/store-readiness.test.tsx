@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -271,7 +271,9 @@ describe("Native file picker for recipe imports (Phase 1 leftover)", () => {
         />,
       );
 
-      fireEvent.click(screen.getByTestId("import-native-file-button"));
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("import-native-file-button"));
+      });
 
       await waitFor(() => {
         expect(screen.getByTestId("import-selected-filename").textContent).toContain(
