@@ -18,7 +18,12 @@ import { strFromU8, unzipSync } from "fflate";
 import type { Client } from "pg";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.ts";
-import { ACKNOWLEDGEMENT_TEXT_VERSION, FORMAT_VERSION } from "../src/backups/format.ts";
+import {
+  ACKNOWLEDGEMENT_TEXT_VERSION,
+  FORMAT_VERSION,
+  RESTORE_LIMITS,
+} from "../src/backups/format.ts";
+import { importBeerJson } from "../src/importers/beerjson.ts";
 import { createBackupService } from "../src/services/backups.ts";
 import {
   admin,
@@ -96,7 +101,7 @@ async function setUp(app: TestApp, token: string) {
   expect(added.status, JSON.stringify(added.json)).toBe(201);
   const ack = await call(app, "POST", "/api/backups/acknowledgements", {
     token,
-    body: { textVersion: ACKNOWLEDGEMENT_TEXT_VERSION },
+    body: { textVersion: ACKNOWLEDGEMENT_TEXT_VERSION, keySetVersion: 1 },
   });
   expect(ack.status).toBe(201);
   return key;
@@ -271,7 +276,7 @@ describe.skipIf(!TEST_DATABASE_URL)("backups", () => {
       // An acknowledgement needs a key to be about.
       const early = await call(app, "POST", "/api/backups/acknowledgements", {
         token: annToken,
-        body: { textVersion: 1 },
+        body: { textVersion: 1, keySetVersion: 1 },
       });
       expect(early.json.error?.code).toBe("no_backup_key");
 
@@ -302,20 +307,22 @@ describe.skipIf(!TEST_DATABASE_URL)("backups", () => {
 
       const outdated = await call(app, "POST", "/api/backups/acknowledgements", {
         token: annToken,
-        body: { textVersion: ACKNOWLEDGEMENT_TEXT_VERSION + 1 },
+        body: { textVersion: ACKNOWLEDGEMENT_TEXT_VERSION + 1, keySetVersion: 1 },
       });
       expect(outdated.json.error?.code).toBe("acknowledgement_outdated");
       const ack = await call(app, "POST", "/api/backups/acknowledgements", {
         token: annToken,
-        body: { textVersion: ACKNOWLEDGEMENT_TEXT_VERSION },
+        body: { textVersion: ACKNOWLEDGEMENT_TEXT_VERSION, keySetVersion: 1 },
       });
       expect(ack.status).toBe(201);
       expect((await call(app, "GET", "/api/backups", { token: annToken })).json.ready).toBe(true);
 
       const { archive, runId, filename } = await backUp(app, annToken);
-      expect(filename).toMatch(
-        /^attachment; filename="brew-bruvs-backup-\d{4}-\d{2}-\d{2}\.zip\.age"$/,
+      // ADR-0012's name, plus the run id: cloud targets store runs side by side under it.
+      expect(filename).toBe(
+        `attachment; filename="brew-bruvs-backup-${new Date().toISOString().slice(0, 10)}-${runId}.zip.age"`,
       );
+      expect((await backUp(app, annToken)).filename).not.toBe(filename);
       const files = unzipText(await decrypt(archive, [key.identity]));
       const manifest = JSON.parse(files["manifest.json"] as string);
       expect(manifest).toMatchObject({
@@ -327,7 +334,7 @@ describe.skipIf(!TEST_DATABASE_URL)("backups", () => {
       expect(manifest.counts).toMatchObject({ recipes: 0, batches: 0 });
 
       const runs = await call(app, "GET", "/api/backups/runs", { token: annToken });
-      expect(runs.json.items).toEqual([
+      expect((runs.json.items as Json[]).slice(1)).toEqual([
         expect.objectContaining({
           id: runId,
           target: "device",
@@ -384,7 +391,7 @@ describe.skipIf(!TEST_DATABASE_URL)("backups", () => {
       expect((await request(app, "POST", "/api/backups/archive", annToken)).status).toBe(409);
       await call(app, "POST", "/api/backups/acknowledgements", {
         token: annToken,
-        body: { textVersion: ACKNOWLEDGEMENT_TEXT_VERSION },
+        body: { textVersion: ACKNOWLEDGEMENT_TEXT_VERSION, keySetVersion: 2 },
       });
       const after = (await backUp(app, annToken)).archive;
       // The new archive is sealed to the new key only.
@@ -900,6 +907,115 @@ describe.skipIf(!TEST_DATABASE_URL)("backups", () => {
         [made.annId],
       );
       expect(annKeys.rows).toEqual([{ public_key: key.recipient, retired_at: null }]);
+    });
+  });
+
+  it("never lets an acknowledgement for a rotated-away key make the new key ready", async () => {
+    await withApp({}, async (app) => {
+      const { annToken } = await twoUsers(app);
+      await setUp(app, annToken);
+      const ack = (keySetVersion: number) =>
+        call(app, "POST", "/api/backups/acknowledgements", {
+          token: annToken,
+          body: { textVersion: ACKNOWLEDGEMENT_TEXT_VERSION, keySetVersion },
+        });
+      const rotate = async (keySetVersion: number) => {
+        const key = await deviceKey(keySetVersion);
+        return call(app, "POST", "/api/backups/keys", {
+          token: annToken,
+          body: { publicKey: key.recipient, keyId: key.keyId, keySetVersion },
+        });
+      };
+      const ready = async () =>
+        (await call(app, "GET", "/api/backups", { token: annToken })).json.ready;
+
+      // Device A still shows key 1's recovery material when device B rotates to key 2.
+      expect((await rotate(2)).status).toBe(201);
+      const stale = await ack(1);
+      expect(stale.status).toBe(409);
+      expect(stale.json.error?.code).toBe("key_set_conflict");
+      expect(await ready()).toBe(false);
+
+      // Sent at the same moment as a rotation, the acknowledgement either loses or comes
+      // before the new key: never after it.
+      for (let version = 2; version < 8; version += 1) {
+        const [acked, rotated] = await Promise.all([ack(version), rotate(version + 1)]);
+        expect(rotated.status).toBe(201);
+        expect([201, 409]).toContain(acked.status);
+        expect(await ready()).toBe(false);
+      }
+      expect((await ack(8)).status).toBe(201);
+      expect(await ready()).toBe(true);
+    });
+  });
+
+  it("fails the run, saying why, rather than write an archive restore would refuse", async () => {
+    await withApp({}, async (app) => {
+      const { annToken } = await twoUsers(app);
+      const key = await setUp(app, annToken);
+      const limits = { ...RESTORE_LIMITS };
+      try {
+        RESTORE_LIMITS.files = 5;
+        const res = await request(app, "POST", "/api/backups/archive", annToken);
+        expect(res.status).toBe(422);
+        const body = (await res.json()) as Json;
+        expect(body.error?.code).toBe("backup_too_large");
+        const runs = await call(app, "GET", "/api/backups/runs", { token: annToken });
+        expect(runs.json.items).toEqual([
+          expect.objectContaining({ state: "failed", error: body.error?.message }),
+        ]);
+        expect(body.error?.message).toMatch(/more than 5 files/);
+      } finally {
+        Object.assign(RESTORE_LIMITS, limits);
+      }
+      // Within the limits, the archive the run succeeded with restores.
+      const zip = await decrypt((await backUp(app, annToken)).archive, [key.identity]);
+      expect((await restore(app, annToken, zip)).status).toBe(200);
+    });
+  });
+
+  it("keeps the credit of a recipe Ann brewed after its owner stopped sharing it", async () => {
+    await withApp({}, async (app) => {
+      const { adminToken, annToken } = await twoUsers(app);
+      const credit = {
+        sourceUrl: "https://recipes.example/withdrawn",
+        author: "Withdrawn Author",
+        site: "Recipes",
+      };
+      const made = await call(app, "POST", "/api/recipes", {
+        token: adminToken,
+        body: { name: "Shared Saison", beverage: "beer", batchSizeL: 20, content, credit },
+      });
+      const recipeId = made.json.id as string;
+      const share = (visibility: string) =>
+        call(app, "PATCH", `/api/recipes/${recipeId}`, { token: adminToken, body: { visibility } });
+      expect((await share("server")).status).toBe(200);
+      const batch = await call(app, "POST", "/api/batches", {
+        token: annToken,
+        body: { recipeId },
+      });
+      expect(batch.status, JSON.stringify(batch.json)).toBe(201);
+      expect((await share("private")).status).toBe(200);
+
+      const key = await setUp(app, annToken);
+      const zip = await decrypt((await backUp(app, annToken)).archive, [key.identity]);
+      const files = unzipText(zip);
+      const copy = (JSON.parse(files["recipes.json"] as string) as Json[]).find(
+        (r) => r.id === recipeId,
+      );
+      expect(copy?.credit).toMatchObject({ ...credit, license: null });
+      // The file's credit too (the source URL lives in its lossless notes trailer).
+      const file = importBeerJson(files[`recipes/${recipeId}/v1.beerjson`] as string);
+      expect(file.recipe.credit).toMatchObject({
+        sourceUrl: credit.sourceUrl,
+        author: credit.author,
+        site: credit.site,
+      });
+
+      expect((await restore(app, annToken, zip)).status).toBe(200);
+      const mine = await call(app, "GET", "/api/recipes?mine=true", { token: annToken });
+      const restored = (mine.json.items as Json[]).find((r) => r.name === "Shared Saison");
+      expect(restored?.credit).toMatchObject(credit);
     });
   });
 });

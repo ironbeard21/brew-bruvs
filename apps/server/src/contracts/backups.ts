@@ -81,6 +81,10 @@ export const AcknowledgementInput = z
     textVersion: z.int().min(1).openapi({
       description: "The wording version the user ticked; must be the server's current one",
     }),
+    keySetVersion: z.int().min(1).openapi({
+      description:
+        "The key set version whose recovery material the user saved; refused if another device has rotated since",
+    }),
   })
   .openapi("BackupAcknowledgementInput");
 

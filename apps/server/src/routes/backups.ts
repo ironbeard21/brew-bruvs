@@ -100,7 +100,7 @@ const routes = {
     operationId: "createBackupArchive",
     summary: "Back up now: download your archive, encrypted to your current key",
     description:
-      "A zip of your data (format in ADR-0012) encrypted with age; only your recovery file or passphrase bundle opens it.",
+      "A zip of your data (format in ADR-0012) encrypted with age; only your recovery file or passphrase bundle opens it. Refused (422) if the archive would be larger than a restore accepts; the run records why.",
     request: {
       query: z.strictObject({
         target: z
@@ -111,13 +111,13 @@ const routes = {
     },
     responses: {
       200: {
-        description: "brew-bruvs-backup-<date>.zip.age",
+        description: "brew-bruvs-backup-<date>-<run id>.zip.age",
         headers: z.object({
           "X-Backup-Run-Id": z.uuid().openapi({ description: "The run this backup recorded" }),
         }),
         content: { "application/octet-stream": { schema: binary } },
       },
-      ...errorResponses(400, 401, 403, 409, 429, 503),
+      ...errorResponses(400, 401, 403, 409, 422, 429, 503),
     },
   }),
   runs: createRoute({
@@ -190,7 +190,7 @@ export function registerBackupRoutes(app: OpenAPIHono<AppEnv>, backups: BackupSe
     return c.body(null, 204);
   });
   app.openapi(routes.acknowledge, async (c) =>
-    c.json(await backups.acknowledge(owner(c), c.req.valid("json").textVersion), 201),
+    c.json(await backups.acknowledge(owner(c), c.req.valid("json")), 201),
   );
   app.openapi(routes.backup, async (c) => {
     const user = owner(c);

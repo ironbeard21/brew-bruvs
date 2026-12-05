@@ -4458,9 +4458,14 @@
             "type": "integer",
             "minimum": 1,
             "description": "The wording version the user ticked; must be the server's current one"
+          },
+          "keySetVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The key set version whose recovery material the user saved; refused if another device has rotated since"
           }
         },
-        "required": ["textVersion"],
+        "required": ["textVersion", "keySetVersion"],
         "additionalProperties": false
       },
       "BackupRunPage": {
@@ -14486,7 +14491,7 @@
         ],
         "operationId": "createBackupArchive",
         "summary": "Back up now: download your archive, encrypted to your current key",
-        "description": "A zip of your data (format in ADR-0012) encrypted with age; only your recovery file or passphrase bundle opens it.",
+        "description": "A zip of your data (format in ADR-0012) encrypted with age; only your recovery file or passphrase bundle opens it. Refused (422) if the archive would be larger than a restore accepts; the run records why.",
         "parameters": [
           {
             "schema": {
@@ -14503,7 +14508,7 @@
         ],
         "responses": {
           "200": {
-            "description": "brew-bruvs-backup-<date>.zip.age",
+            "description": "brew-bruvs-backup-<date>-<run id>.zip.age",
             "headers": {
               "X-Backup-Run-Id": {
                 "schema": {
@@ -14555,6 +14560,16 @@
             }
           },
           "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
             "description": "Error",
             "content": {
               "application/json": {

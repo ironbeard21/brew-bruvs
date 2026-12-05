@@ -11,6 +11,7 @@ import {
   FORMAT_VERSION,
   RESTORE_LIMITS,
   readZip,
+  writeZip,
 } from "../src/backups/format.ts";
 
 const golden = new Uint8Array(
@@ -43,6 +44,31 @@ describe("backup archive format", () => {
     Object.assign(RESTORE_LIMITS, limits);
     RESTORE_LIMITS.zipBytes = 100;
     expect(() => readZip(golden)).toThrow("too large");
+  });
+
+  it("writes only what restore reads back: the writer refuses exactly what the reader would", () => {
+    const { manifest, data, files } = readZip(golden);
+    const zip = writeZip(manifest, data, files);
+    const count = 15 + files.size;
+    const cases: [keyof typeof RESTORE_LIMITS, number][] = [
+      ["files", count],
+      ["files", count - 1],
+      ["zipBytes", zip.byteLength],
+      ["zipBytes", zip.byteLength - 1],
+      ["inflatedBytes", 1024 * 1024],
+      ["inflatedBytes", 1024],
+    ];
+    for (const [limit, value] of cases) {
+      Object.assign(RESTORE_LIMITS, limits, { [limit]: value });
+      let written: Uint8Array | undefined;
+      try {
+        written = writeZip(manifest, data, files);
+      } catch (err) {
+        expect(err).toMatchObject({ status: 422, code: "backup_too_large" });
+      }
+      if (written) expect(() => readZip(written)).not.toThrow();
+      else expect(() => readZip(zip)).toThrow();
+    }
   });
 
   it("names what is missing or wrong", () => {

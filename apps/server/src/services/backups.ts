@@ -149,6 +149,11 @@ export function createBackupService(
     };
   }
 
+  /** Serialises key rotations and acknowledgements for one user. */
+  async function lockKeySet(tx: Tx, userId: string) {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('backup_keys:' || ${userId}))`);
+  }
+
   async function currentKey(tx: Tx, user: User) {
     const s = await state(tx, user);
     if (!s.current) throw new ApiError(409, "no_backup_key", "Set up a backup key first");
@@ -179,8 +184,8 @@ export function createBackupService(
       const user = signedIn(viewer);
       if (input.passphraseBundle) checkPassphraseBundle(input.passphraseBundle);
       return db.transaction(async (tx) => {
-        // Serialises rotations for this user; under RLS only their own rows are seen.
-        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('backup_keys:' || ${user.id}))`);
+        // Under RLS only their own rows are seen.
+        await lockKeySet(tx, user.id);
         const keys = await keySet(tx, user.id);
         if (input.keySetVersion !== keys.length + 1) {
           throw new ApiError(
@@ -192,11 +197,14 @@ export function createBackupService(
         if (keys.some((k) => k.keyId === input.keyId || k.publicKey === input.publicKey)) {
           throw new ApiError(409, "key_exists", "This key is already in your key set");
         }
+        // clock_timestamp(), not now(): taken under the lock, so an acknowledgement that got the
+        // lock first is always older than this key.
         await tx
           .update(backupKeys)
-          .set({ retiredAt: sql`now()` })
+          .set({ retiredAt: sql`clock_timestamp()` })
           .where(and(eq(backupKeys.userId, user.id), isNull(backupKeys.retiredAt)));
         await tx.insert(backupKeys).values({
+          createdAt: sql`clock_timestamp()`,
           userId: user.id,
           publicKey: input.publicKey,
           keyId: input.keyId,
@@ -237,7 +245,14 @@ export function createBackupService(
         .where(eq(backupKeys.userId, user.id));
     },
 
-    async acknowledge(viewer: User | null, textVersion: number) {
+    /**
+     * Records the acknowledgement for the key set the device showed recovery material for. If
+     * another device rotated since, it is refused and the new key stays unacknowledged.
+     */
+    async acknowledge(
+      viewer: User | null,
+      { textVersion, keySetVersion }: { textVersion: number; keySetVersion: number },
+    ) {
       const user = signedIn(viewer);
       if (textVersion !== ACKNOWLEDGEMENT_TEXT_VERSION) {
         throw new ApiError(
@@ -247,10 +262,19 @@ export function createBackupService(
         );
       }
       return db.transaction(async (tx) => {
+        await lockKeySet(tx, user.id);
         await currentKey(tx, user);
+        const keys = await keySet(tx, user.id);
+        if (keySetVersion !== keys.length) {
+          throw new ApiError(
+            409,
+            "key_set_conflict",
+            `The key set is at version ${keys.length}; save its recovery material and acknowledge again`,
+          );
+        }
         const [row] = await tx
           .insert(backupAcknowledgements)
-          .values({ userId: user.id, textVersion })
+          .values({ userId: user.id, textVersion, at: sql`clock_timestamp()` })
           .returning();
         const ack = row as typeof backupAcknowledgements.$inferSelect;
         return { textVersion: ack.textVersion, at: ack.at.toISOString() };
@@ -324,15 +348,20 @@ export function createBackupService(
           .where(eq(backupRuns.id, runId))
           .returning();
         return {
-          filename: `brew-bruvs-backup-${createdAt.toISOString().slice(0, 10)}.zip.age`,
+          // ADR-0012's name plus the run id, so runs on one day don't overwrite each other.
+          filename: `brew-bruvs-backup-${createdAt.toISOString().slice(0, 10)}-${runId}.zip.age`,
           bytes,
           run: viewRun(done as typeof backupRuns.$inferSelect),
         };
       } catch (err) {
-        // Never the error itself: it could quote archive contents.
+        // Never any other error's message: it could quote archive contents.
+        const error =
+          err instanceof ApiError && err.code === "backup_too_large"
+            ? err.message
+            : "The backup couldn't be built";
         await db
           .update(backupRuns)
-          .set({ state: "failed", error: "The backup couldn't be built", finishedAt: sql`now()` })
+          .set({ state: "failed", error, finishedAt: sql`now()` })
           .where(eq(backupRuns.id, runId));
         throw err;
       }
@@ -518,11 +547,21 @@ export function createBackupService(
       : [];
     const styleById = new Map(styleRows.map((s) => [s.id, s]));
     const otherById = new Map<string, typeof recipes.$inferSelect>();
+    const batchOwnerVersion = new Set(batchRows.map((b) => b.recipeVersionId));
     if (otherRecipeIds.length) {
       // Someone else's recipe, readable or not (RLS): without it, the version's own name and
       // beverage are used and there is no credit to carry.
       const rows = await tx.select().from(recipes).where(inArray(recipes.id, otherRecipeIds));
       for (const r of rows) otherById.set(r.id, r);
+    }
+    // A hidden recipe's credit still comes, through the batch (hard rule 5).
+    const hiddenCredit = new Map<string, Record<string, unknown>>();
+    for (const id of otherRecipeIds.filter((id) => !otherById.has(id))) {
+      const version = versionRows.find((v) => v.recipeId === id && batchOwnerVersion.has(v.id));
+      if (!version) continue;
+      const res = await tx.execute(sql`SELECT * FROM app.recipe_credit(${version.id})`);
+      const row = (res as unknown as { rows: Record<string, unknown>[] }).rows[0];
+      if (row) hiddenCredit.set(id, row);
     }
     const recipeList: BackupData["recipes"] = [];
     const versionsByRecipe = new Map<string, typeof versionRows>();
@@ -543,13 +582,25 @@ export function createBackupService(
       const reference = !ownRecipeIds.has(id);
       // Someone else's recipe comes as a private copy owned like the batch brewed from it.
       const ownerRow = reference ? batchOwnerByVersion.get(first.id) : row;
-      const credit = {
-        sourceUrl: row?.creditSourceUrl ?? null,
-        site: row?.creditSite ?? null,
-        author: row?.creditAuthor ?? null,
-        importedAt: iso(row?.creditImportedAt ?? null),
-        license: row?.creditLicense ?? null,
-      };
+      const hidden = hiddenCredit.get(id);
+      const credit = hidden
+        ? {
+            sourceUrl: (hidden.source_url as string | null) ?? null,
+            site: (hidden.site as string | null) ?? null,
+            author: (hidden.author as string | null) ?? null,
+            importedAt: hidden.imported_at
+              ? new Date(hidden.imported_at as string).toISOString()
+              : null,
+            license: (hidden.license as string | null) ?? null,
+          }
+        : {
+            sourceUrl: row?.creditSourceUrl ?? null,
+            site: row?.creditSite ?? null,
+            author: row?.creditAuthor ?? null,
+            importedAt: iso(row?.creditImportedAt ?? null),
+            license: row?.creditLicense ?? null,
+          };
+      const blocked = row?.publicSharingBlocked ?? hidden?.public_sharing_blocked === true;
       const fileCredit =
         credit.sourceUrl !== null || credit.importedAt !== null
           ? {
@@ -557,7 +608,7 @@ export function createBackupService(
               ...(credit.site && { site: credit.site }),
               ...(credit.author && { author: credit.author }),
               ...(credit.license && { license: credit.license }),
-              publicSharingBlocked: row?.publicSharingBlocked ?? false,
+              publicSharingBlocked: blocked,
             }
           : undefined;
       recipeList.push({
@@ -572,7 +623,7 @@ export function createBackupService(
         credit,
         forkedFromUri: reference ? (row?.uri ?? null) : (row?.forkedFromUri ?? null),
         forkedFromRecipeId: reference ? null : (row?.forkedFromRecipeId ?? null),
-        publicSharingBlocked: row?.publicSharingBlocked ?? false,
+        publicSharingBlocked: blocked,
         cloudAiAllowed: reference ? false : (row?.cloudAiAllowed ?? false),
         versions: versions.map((v) => {
           const file = recipeFilePath(id, v.version);

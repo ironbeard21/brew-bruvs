@@ -2,7 +2,7 @@
 // Schema v4 (Release 1.1): notes about more things, densities, labels and uploads, backups, AI.
 import { Client } from "pg";
 import { describe, expect, it } from "vitest";
-import { migrateUp, rollbackLatest } from "../src/migrations.ts";
+import { migrateUp } from "../src/migrations.ts";
 import { rollbackThrough, withTestDatabase } from "./test-database.ts";
 
 const connectionString = process.env.TEST_DATABASE_URL;
@@ -402,7 +402,7 @@ describe.skipIf(!connectionString)("schema v4 on Postgres (TEST_DATABASE_URL)", 
       );
       await note(client, ann, { equipment_item_id: kit.id });
 
-      expect(await rollbackLatest(client)).toBe("0012_schema_v4");
+      await rollbackThrough(client, "0012_schema_v4");
       expect((await client.query("SELECT 1 FROM shares")).rowCount).toBe(0);
       // The note is kept, as a note about its owner.
       expect((await client.query("SELECT 1 FROM notes")).rowCount).toBe(1);

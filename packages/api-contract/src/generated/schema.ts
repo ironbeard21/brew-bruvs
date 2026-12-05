@@ -2599,7 +2599,7 @@ export interface paths {
         put?: never;
         /**
          * Back up now: download your archive, encrypted to your current key
-         * @description A zip of your data (format in ADR-0012) encrypted with age; only your recovery file or passphrase bundle opens it.
+         * @description A zip of your data (format in ADR-0012) encrypted with age; only your recovery file or passphrase bundle opens it. Refused (422) if the archive would be larger than a restore accepts; the run records why.
          */
         post: operations["createBackupArchive"];
         delete?: never;
@@ -4080,6 +4080,8 @@ export interface components {
         BackupAcknowledgementInput: {
             /** @description The wording version the user ticked; must be the server's current one */
             textVersion: number;
+            /** @description The key set version whose recovery material the user saved; refused if another device has rotated since */
+            keySetVersion: number;
         };
         BackupRunPage: {
             items: components["schemas"]["BackupRun"][];
@@ -10390,7 +10392,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description brew-bruvs-backup-<date>.zip.age */
+            /** @description brew-bruvs-backup-<date>-<run id>.zip.age */
             200: {
                 headers: {
                     /** @description The run this backup recorded */
@@ -10430,6 +10432,15 @@ export interface operations {
             };
             /** @description Error */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

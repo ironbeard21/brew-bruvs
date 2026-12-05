@@ -17,7 +17,10 @@ export const MIN_BUNDLE_SCRYPT_LOG_N = 19;
 const MAX_BUNDLE_SCRYPT_LOG_N = 22;
 export const MAX_BUNDLE_BYTES = 64 * 1024;
 
-/** Limits for an uploaded (decrypted) zip, checked before anything is inflated. */
+/**
+ * Limits for an uploaded (decrypted) zip, checked before anything is inflated. The writer keeps to
+ * the same limits, so every archive a run reports as succeeded can be restored.
+ */
 export const RESTORE_LIMITS = {
   zipBytes: 256 * 1024 * 1024,
   inflatedBytes: 512 * 1024 * 1024,
@@ -322,8 +325,27 @@ export function writeZip(manifest: Manifest, data: BackupData, files: BackupFile
     if (key !== "manifest") entries[name] = json(data[key as keyof BackupData]);
   }
   for (const [path, bytes] of files) entries[path] = bytes;
-  return zipSync(entries, { level: 6 });
+  const tooLarge = (what: string) => {
+    throw new ApiError(
+      422,
+      "backup_too_large",
+      `This backup would have ${what}, more than a restore accepts`,
+    );
+  };
+  const names = Object.keys(entries);
+  if (names.length > RESTORE_LIMITS.files) tooLarge(`more than ${RESTORE_LIMITS.files} files`);
+  const inflated = names.reduce((n, name) => n + (entries[name] as Uint8Array).byteLength, 0);
+  if (inflated > RESTORE_LIMITS.inflatedBytes) {
+    tooLarge(`more than ${mib(RESTORE_LIMITS.inflatedBytes)} of data`);
+  }
+  const zip = zipSync(entries, { level: 6 });
+  if (zip.byteLength > RESTORE_LIMITS.zipBytes) {
+    tooLarge(`more than ${mib(RESTORE_LIMITS.zipBytes)} zipped`);
+  }
+  return zip;
 }
+
+const mib = (bytes: number) => `${Math.floor(bytes / (1024 * 1024))} MiB`;
 
 /** Encrypts to one age X25519 recipient, as stock `age -r` would. */
 export async function encryptTo(publicKey: string, plaintext: Uint8Array): Promise<Uint8Array> {
