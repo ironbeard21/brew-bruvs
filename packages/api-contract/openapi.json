@@ -2771,6 +2771,21 @@
             "type": ["string", "null"],
             "format": "uuid"
           },
+          "inventoryItemId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "equipmentItemId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "equipmentProfileId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "visibleToSubjectReaders": {
+            "type": "boolean"
+          },
           "scores": {
             "type": ["object", "null"],
             "properties": {
@@ -2830,6 +2845,10 @@
           "body",
           "recipeId",
           "batchId",
+          "inventoryItemId",
+          "equipmentItemId",
+          "equipmentProfileId",
+          "visibleToSubjectReaders",
           "scores",
           "visibility",
           "owner",
@@ -2858,6 +2877,22 @@
             "type": "string",
             "format": "uuid"
           },
+          "inventoryItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "equipmentItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "equipmentProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "visibleToSubjectReaders": {
+            "type": "boolean",
+            "description": "Also let whoever can read the note's subject read the note. Off unless asked for; needs a subject"
+          },
           "scores": {
             "$ref": "#/components/schemas/TastingScores"
           },
@@ -2868,7 +2903,8 @@
           }
         },
         "required": ["body"],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "A note about one object, or with no subject about its owner: you, or the brewery given in breweryId"
       },
       "TastingScores": {
         "type": "object",
@@ -2928,6 +2964,10 @@
           },
           "scores": {
             "$ref": "#/components/schemas/TastingScores"
+          },
+          "visibleToSubjectReaders": {
+            "type": "boolean",
+            "description": "Changing it needs share on the note, like its visibility"
           }
         },
         "additionalProperties": false,
@@ -8406,7 +8446,7 @@
           }
         ],
         "operationId": "listNotes",
-        "summary": "Notes you can read, newest first; filter by recipe or batch",
+        "summary": "Notes you can read, newest first; filter by subject or owner",
         "parameters": [
           {
             "schema": {
@@ -8424,6 +8464,68 @@
             },
             "required": false,
             "name": "batchId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "inventoryItemId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "equipmentItemId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "equipmentProfileId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"],
+              "default": "false",
+              "description": "Only notes about no object: about their owner"
+            },
+            "required": false,
+            "description": "Only notes about no object: about their owner",
+            "name": "standalone",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"],
+              "default": "false",
+              "description": "Only notes you own"
+            },
+            "required": false,
+            "description": "Only notes you own",
+            "name": "mine",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only this brewery's notes; you must belong to it"
+            },
+            "required": false,
+            "description": "Only this brewery's notes; you must belong to it",
+            "name": "breweryId",
             "in": "query"
           },
           {
@@ -8469,6 +8571,26 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       },
@@ -8483,7 +8605,7 @@
           }
         ],
         "operationId": "createNote",
-        "summary": "Write a note on a recipe, a batch, or on its own; tasting notes can have scores",
+        "summary": "Write a note about an object, about yourself, or about a brewery; tasting notes can have scores",
         "requestBody": {
           "required": true,
           "content": {
@@ -8606,7 +8728,7 @@
           }
         ],
         "operationId": "updateNote",
-        "summary": "Change a note's text or scores",
+        "summary": "Change a note's text or scores, or whether its subject's readers see it",
         "parameters": [
           {
             "schema": {

@@ -271,6 +271,10 @@ describe("BatchNotesSection", () => {
         body: "Crisp piney pale ale",
         recipeId: null,
         batchId: "b-1",
+        inventoryItemId: null,
+        equipmentItemId: null,
+        equipmentProfileId: null,
+        visibleToSubjectReaders: false,
         scores: {
           aroma: 10,
           appearance: 3,
