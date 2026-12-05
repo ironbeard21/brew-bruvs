@@ -68,6 +68,10 @@ const AdminProvider = ProviderFields.omit({ apiKey: true })
       description:
         "Whether this kind of provider can bound a search's cost; if not, search isn't used",
     }),
+    costBounded: z.boolean().openapi({
+      description:
+        "Local, or a cloud endpoint whose bill can be bounded (the provider's own API). Only these can be turned on",
+    }),
     key: z.enum(["saved", "environment", "none", "unreadable"]),
     consentRevision: z.number().int(),
     createdAt: z.string(),

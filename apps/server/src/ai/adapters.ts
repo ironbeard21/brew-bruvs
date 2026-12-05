@@ -53,6 +53,12 @@ export interface Adapter {
    * such limit: then provider-side search isn't available on this adapter (ADR-0013).
    */
   searchInputTokensPerUse: number | null;
+  /**
+   * Cloud hosts whose bill this adapter can bound: the provider enforces the request's output
+   * limit and adds no input beyond `framingInputTokens` when no tools are sent. Any other cloud
+   * endpoint could ignore the limit, so the server never sends it a billable request (ADR-0013).
+   */
+  boundedCloudHosts: readonly string[];
   chat(target: Target, request: ChatRequest): Promise<ChatResult>;
   /** Model ids the provider offers, for the admin's connection test. */
   listModels(target: Target): Promise<string[]>;
@@ -146,6 +152,8 @@ export function anthropicAdapter(opts: AdapterOptions): Adapter {
     // Web search takes max_uses but nothing that limits the tokens its results add, and with
     // server tools a response's output can pass max_tokens: no enforceable bound.
     searchInputTokensPerUse: null,
+    // Messages API: max_tokens caps every output token, thinking included.
+    boundedCloudHosts: ["api.anthropic.com"],
     async chat(target, request) {
       const body = {
         model: target.model,
@@ -207,6 +215,8 @@ export function openAiCompatibleAdapter(opts: AdapterOptions): Adapter {
     framingInputTokens: 1_000,
     // Chat Completions has no provider-side search with an enforceable input bound.
     searchInputTokensPerUse: null,
+    // OpenAI: max_completion_tokens caps every output token, reasoning included.
+    boundedCloudHosts: ["api.openai.com"],
     async chat(target, request) {
       const messages = [
         ...(request.system ? [{ role: "system", content: request.system }] : []),

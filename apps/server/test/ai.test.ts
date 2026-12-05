@@ -247,11 +247,11 @@ describe.skipIf(!TEST_DATABASE_URL)("AI providers on Postgres", () => {
       ).toBe(204);
       expect((await refusal()).state).toBe("missing");
 
-      // Outdated: the admin points the provider somewhere else.
+      // Outdated: the admin turns web search on.
       expect((await agree(app, annToken, p.id)).status).toBe(204);
       const moved = await call(app, "PATCH", `/api/admin/ai/providers/${p.id}`, {
         token: adminToken,
-        body: { baseUrl: "https://claude.proxy.example" },
+        body: { webSearchAllowed: true, searchMicros: 10_000 },
       });
       expect(moved.json.consentRevision).toBe(2);
       expect(await refusal()).toMatchObject({ state: "outdated", consentVersion: 2 });
@@ -449,6 +449,121 @@ describe.skipIf(!TEST_DATABASE_URL)("AI providers on Postgres", () => {
       );
       expect(Number(rows[0].a)).toBe(Number(rows[0].r));
       expect(Number(rows[1].a)).toBe(0);
+    });
+  });
+
+  it("never starts a billable call to a cloud endpoint whose cost it can't bound", async () => {
+    await withApp({}, async (app, sql, jobs, db) => {
+      const { adminToken, annToken, annId } = await twoUsers(app);
+      // Any https Chat Completions server could ignore max_completion_tokens or add input.
+      const other = {
+        name: "Some cloud",
+        kind: "openai_compatible",
+        locality: "cloud",
+        baseUrl: "https://llm.example.com/v1",
+        model: "big-model",
+      };
+      const refused = await call(app, "POST", "/api/admin/ai/providers", {
+        token: adminToken,
+        body: { ...cloud, ...other, enabled: true },
+      });
+      expect(refused.status).toBe(400);
+      expect(refused.json.error?.code).toBe("cloud_cost_unbounded");
+      // Saved while off, it is listed as unavailable and can't be turned on.
+      const saved = await addProvider(app, adminToken, { ...other, enabled: false });
+      expect(saved.costBounded).toBe(false);
+      const on = await call(app, "PATCH", `/api/admin/ai/providers/${saved.id}`, {
+        token: adminToken,
+        body: { enabled: true },
+      });
+      expect(on.status).toBe(400);
+
+      // A row enabled behind the API's back is still never called.
+      await sql.query("UPDATE ai_providers SET enabled = true WHERE id = $1", [saved.id]);
+      expect((await call(app, "GET", "/api/ai", { token: annToken })).status).toBe(404);
+      const provider = recordedProvider();
+      const ai = service(db, jobs, {
+        fetch: provider.fetch,
+        ai: { ...testAiDeps().ai, monthlyBudgetMicros: 10_000_000 },
+      });
+      await expect(asUser(annId, () => ai.complete(annId, ask))).rejects.toMatchObject({
+        status: 404,
+      });
+      expect(provider.bodies).toHaveLength(0);
+      expect((await sql.query("SELECT 1 FROM ai_requests")).rowCount).toBe(0);
+    });
+  });
+
+  it("records actual usage above the reservation when a provider breaks its limits", async () => {
+    await withApp({}, async (app, sql, jobs, db) => {
+      const { adminToken, annToken, annId } = await twoUsers(app);
+      const p = await addProvider(app, adminToken);
+      await agree(app, annToken, p.id);
+      const body = JSON.parse(recorded("anthropic-message"));
+      body.usage.output_tokens = 50_000; // far past max_tokens
+      const ai = service(db, jobs, {
+        fetch: (async () => Response.json(body)) as unknown as typeof globalThis.fetch,
+        ai: { ...testAiDeps().ai, monthlyBudgetMicros: 10_000_000 },
+      });
+      await asUser(annId, () => ai.complete(annId, ask));
+      const { rows } = await sql.query(
+        "SELECT reserved_micros AS r, actual_micros AS a, output_tokens AS o FROM ai_requests",
+      );
+      expect(rows[0].o).toBe(50_000);
+      expect(Number(rows[0].a)).toBeGreaterThan(Number(rows[0].r));
+      const ledger = await sql.query("SELECT committed_micros AS c FROM ai_budget_months");
+      expect(Number(ledger.rows[0].c)).toBe(Number(rows[0].a));
+    });
+  });
+
+  it("lets only one of two concurrent admin writes enable a feature", async () => {
+    await withApp({}, async (app, sql) => {
+      const { adminToken } = await twoUsers(app);
+      const local = {
+        kind: "openai_compatible",
+        locality: "local",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        model: "llama3.2:3b",
+        enabled: true,
+        features: ["question"],
+      };
+      const results = await Promise.all(
+        ["A", "B", "C", "D"].map((name) =>
+          call(app, "POST", "/api/admin/ai/providers", {
+            token: adminToken,
+            body: { ...local, name },
+          }),
+        ),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409]);
+      for (const r of results.filter((x) => x.status === 409)) {
+        expect(r.json.error?.code).toBe("feature_taken");
+      }
+      // The database refuses it too, whoever writes.
+      await expect(
+        sql.query(
+          "INSERT INTO ai_providers (name, kind, locality, base_url, model, enabled, features) VALUES ('E', 'openai_compatible', 'local', 'http://x/v1', 'm', true, '{research,question}')",
+        ),
+      ).rejects.toMatchObject({ code: "23505" });
+    });
+  });
+
+  it("refuses cloud calls while the monthly budget is 0, even to a free model", async () => {
+    await withApp({}, async (app, _sql, jobs, db) => {
+      const { adminToken, annToken, annId } = await twoUsers(app);
+      const p = await addProvider(app, adminToken, {
+        inputMicrosPerMillionTokens: 0,
+        outputMicrosPerMillionTokens: 0,
+      });
+      await agree(app, annToken, p.id);
+      const provider = recordedProvider();
+      // The default configuration: no budget.
+      const ai = service(db, jobs, { fetch: provider.fetch });
+      await expect(asUser(annId, () => ai.complete(annId, ask))).rejects.toMatchObject({
+        status: 429,
+        code: "ai_budget_exhausted",
+      });
+      expect(provider.bodies).toHaveLength(0);
     });
   });
 });

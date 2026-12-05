@@ -34,6 +34,10 @@
               "message": {
                 "type": "string",
                 "example": "Not found"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
               }
             },
             "required": ["code", "message"]
@@ -4545,6 +4549,370 @@
           }
         },
         "required": ["formatVersion", "restored", "skipped", "breweries"]
+      },
+      "AiProvider": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "locality": {
+            "type": "string",
+            "enum": ["cloud", "local"]
+          },
+          "model": {
+            "type": "string"
+          },
+          "dataCategories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "catalog_ingredients",
+                "questions",
+                "recipe_values",
+                "import_ingredient_lines"
+              ]
+            }
+          },
+          "webSearchOffered": {
+            "type": "boolean"
+          },
+          "consentVersion": {
+            "type": "integer"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["ingredient_help", "import_check", "question", "research"]
+            }
+          },
+          "consent": {
+            "type": "string",
+            "enum": ["missing", "current", "outdated"]
+          },
+          "webSearchConsented": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "providerId",
+          "providerName",
+          "locality",
+          "model",
+          "dataCategories",
+          "webSearchOffered",
+          "consentVersion",
+          "features",
+          "consent",
+          "webSearchConsented"
+        ]
+      },
+      "AiConsent": {
+        "type": "object",
+        "properties": {
+          "consentVersion": {
+            "type": "integer",
+            "description": "The provider's consentVersion you were shown"
+          },
+          "dataCategories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "catalog_ingredients",
+                "questions",
+                "recipe_values",
+                "import_ingredient_lines"
+              ]
+            },
+            "minItems": 1
+          },
+          "webSearch": {
+            "type": "boolean"
+          }
+        },
+        "required": ["consentVersion", "dataCategories", "webSearch"]
+      },
+      "AiProviderAdmin": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["anthropic", "openai_compatible"]
+          },
+          "locality": {
+            "type": "string",
+            "enum": ["cloud", "local"]
+          },
+          "baseUrl": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri",
+            "description": "Anthropic: https://api.anthropic.com. Chat Completions: the URL before /chat/completions, e.g. https://api.openai.com/v1 or http://ollama.lan:11434/v1"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["ingredient_help", "import_check", "question", "research"]
+            },
+            "maxItems": 4
+          },
+          "webSearchAllowed": {
+            "type": "boolean"
+          },
+          "inputMicrosPerMillionTokens": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "US dollars per million input tokens × 1,000,000"
+          },
+          "outputMicrosPerMillionTokens": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "US dollars per million output tokens × 1,000,000"
+          },
+          "searchMicros": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "US dollars per web search × 1,000,000"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "webSearchAvailable": {
+            "type": "boolean",
+            "description": "Whether this kind of provider can bound a search's cost; if not, search isn't used"
+          },
+          "costBounded": {
+            "type": "boolean",
+            "description": "Local, or a cloud endpoint whose bill can be bounded (the provider's own API). Only these can be turned on"
+          },
+          "key": {
+            "type": "string",
+            "enum": ["saved", "environment", "none", "unreadable"]
+          },
+          "consentRevision": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "locality",
+          "baseUrl",
+          "model",
+          "enabled",
+          "features",
+          "webSearchAllowed",
+          "inputMicrosPerMillionTokens",
+          "outputMicrosPerMillionTokens",
+          "searchMicros",
+          "id",
+          "webSearchAvailable",
+          "costBounded",
+          "key",
+          "consentRevision",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "AiProviderCreate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["anthropic", "openai_compatible"]
+          },
+          "locality": {
+            "type": "string",
+            "enum": ["cloud", "local"]
+          },
+          "baseUrl": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri",
+            "description": "Anthropic: https://api.anthropic.com. Chat Completions: the URL before /chat/completions, e.g. https://api.openai.com/v1 or http://ollama.lan:11434/v1"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["ingredient_help", "import_check", "question", "research"]
+            },
+            "maxItems": 4,
+            "default": []
+          },
+          "webSearchAllowed": {
+            "type": "boolean",
+            "default": false
+          },
+          "inputMicrosPerMillionTokens": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "default": null
+          },
+          "outputMicrosPerMillionTokens": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "default": null
+          },
+          "searchMicros": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "default": null
+          },
+          "apiKey": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Saved encrypted, never returned. null removes it"
+          }
+        },
+        "required": ["name", "kind", "locality", "baseUrl", "model"]
+      },
+      "AiProviderPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["anthropic", "openai_compatible"]
+          },
+          "locality": {
+            "type": "string",
+            "enum": ["cloud", "local"]
+          },
+          "baseUrl": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri",
+            "description": "Anthropic: https://api.anthropic.com. Chat Completions: the URL before /chat/completions, e.g. https://api.openai.com/v1 or http://ollama.lan:11434/v1"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["ingredient_help", "import_check", "question", "research"]
+            },
+            "maxItems": 4
+          },
+          "webSearchAllowed": {
+            "type": "boolean"
+          },
+          "inputMicrosPerMillionTokens": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "US dollars per million input tokens × 1,000,000"
+          },
+          "outputMicrosPerMillionTokens": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "US dollars per million output tokens × 1,000,000"
+          },
+          "searchMicros": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 1000000000000,
+            "description": "US dollars per web search × 1,000,000"
+          },
+          "apiKey": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Saved encrypted, never returned. null removes it"
+          }
+        }
+      },
+      "AiProviderTest": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "modelFound": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["ok", "modelFound", "error"]
+      },
+      "AiBudget": {
+        "type": "object",
+        "properties": {
+          "monthlyBudgetMicros": {
+            "type": "integer"
+          },
+          "committedMicros": {
+            "type": "integer",
+            "description": "Settled costs plus the worst case of requests in flight"
+          },
+          "dailyRequestsPerUser": {
+            "type": "integer"
+          }
+        },
+        "required": ["monthlyBudgetMicros", "committedMicros", "dailyRequestsPerUser"]
       }
     },
     "parameters": {}
@@ -14866,6 +15234,518 @@
             }
           },
           "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai": {
+      "get": {
+        "tags": ["ai"],
+        "summary": "The AI providers that are on, and your consent to each. 404 while AI is off",
+        "responses": {
+          "200": {
+            "description": "AI is on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AiProvider"
+                      }
+                    }
+                  },
+                  "required": ["providers"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/consents/{providerId}": {
+      "put": {
+        "tags": ["ai"],
+        "summary": "Agree to send these categories of data to this provider",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "providerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiConsent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Agreed"
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["ai"],
+        "summary": "Withdraw your consent: nothing more is sent to this provider for you",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "providerId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn"
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/providers": {
+      "get": {
+        "tags": ["admin"],
+        "summary": "AI providers. Keys are never returned",
+        "responses": {
+          "200": {
+            "description": "Providers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiProviderAdmin"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["admin"],
+        "summary": "Add an AI provider (off unless enabled)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiProviderCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProviderAdmin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/providers/{id}": {
+      "patch": {
+        "tags": ["admin"],
+        "summary": "Change an AI provider. Changing its kind, URL or locality asks users to agree again",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiProviderPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProviderAdmin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["admin"],
+        "summary": "Remove an AI provider, its saved key and users' consents to it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/providers/{id}/test": {
+      "post": {
+        "tags": ["admin"],
+        "summary": "Test the connection by listing the provider's models (costs nothing)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProviderTest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/budget": {
+      "get": {
+        "tags": ["admin"],
+        "summary": "This month's cloud AI spending against the budget (AI_MONTHLY_BUDGET_USD)",
+        "responses": {
+          "200": {
+            "description": "Budget",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiBudget"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Error",
             "content": {
               "application/json": {
