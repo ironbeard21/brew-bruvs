@@ -32,7 +32,7 @@ import { radii, spacing, type ThemeColors } from "../../theme";
 import { Banner, Button, Card, TextField } from "../ui";
 
 export interface BackupSetupWizardProps {
-  /** Overrides scrypt work factor (defaults to DEFAULT_SCRYPT_WORK_FACTOR = 16). */
+  /** Overrides scrypt work factor (defaults to DEFAULT_SCRYPT_WORK_FACTOR). */
   scryptWorkFactor?: number;
   /** Optional platform override for testing web vs native notices. */
   isWebOverride?: boolean;

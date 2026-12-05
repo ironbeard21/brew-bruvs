@@ -22,7 +22,6 @@
     "expo": "~58.0.26",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
-    "expo-crypto": "~58.0.9",
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.14",
     "expo-linking": "~58.0.17",
@@ -34,6 +33,9 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-nitro-modules": "^0.37.2",
+    "react-native-quick-base64": "^3.0.3",
+    "react-native-quick-crypto": "^1.1.10",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-web": "~0.21.4"

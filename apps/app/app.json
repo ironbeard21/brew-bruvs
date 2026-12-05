@@ -71,6 +71,7 @@
         }
       ],
       "expo-document-picker",
+      "react-native-quick-crypto",
       [
         "expo-build-properties",
         {

@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { createHash, randomFillSync } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  scrypt as nodeScrypt,
+  randomFillSync,
+} from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +17,7 @@ import {
   BACKUP_ACKNOWLEDGEMENT_TEXT,
   BACKUP_ACKNOWLEDGEMENT_VERSION,
   createBackupKeySet,
+  createNativeScryptIdentity,
   DEFAULT_SCRYPT_WORK_FACTOR,
   decryptArchiveWithPassphraseBundle,
   decryptArchiveWithRecoveryFile,
@@ -19,7 +28,7 @@ import {
   getActiveBackupKey,
   importKeySetFromRecoveryFile,
   inspectDecryptedArchive,
-  type NativeCryptoShim,
+  type NativeCryptoBackend,
   openPassphraseBundle,
   parseRecoveryFile,
   rotateBackupKeySet,
@@ -74,25 +83,171 @@ function makeFakeZipBytes(payloadText: string): Uint8Array {
   return out;
 }
 
+function createNodeOpenSslBackend(): NativeCryptoBackend {
+  return {
+    getRandomValues<T extends ArrayBufferView>(arr: T): T {
+      randomFillSync(new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength));
+      return arr;
+    },
+    async sha256(bytes: Uint8Array): Promise<ArrayBuffer> {
+      const digest = createHash("sha256").update(bytes).digest();
+      return digest.buffer.slice(digest.byteOffset, digest.byteOffset + digest.byteLength);
+    },
+    scrypt(password, salt, params): Promise<Uint8Array> {
+      return new Promise((resolveKey, rejectKey) => {
+        nodeScrypt(
+          password,
+          salt,
+          params.dkLen,
+          { N: params.N, r: params.r, p: params.p, maxmem: params.maxmem },
+          (err, derived) => {
+            if (err) {
+              rejectKey(err);
+              return;
+            }
+            resolveKey(new Uint8Array(derived));
+          },
+        );
+      });
+    },
+    chacha20Poly1305Encrypt(key, nonce, plaintext): Uint8Array {
+      const cipher = createCipheriv("chacha20-poly1305", key, nonce, { authTagLength: 16 });
+      const enc = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+      const tag = cipher.getAuthTag();
+      const out = new Uint8Array(enc.byteLength + tag.byteLength);
+      out.set(enc, 0);
+      out.set(tag, enc.byteLength);
+      return out;
+    },
+    chacha20Poly1305Decrypt(key, nonce, ciphertextAndTag): Uint8Array | null {
+      if (ciphertextAndTag.byteLength < 16) return null;
+      const ciphertext = ciphertextAndTag.subarray(0, ciphertextAndTag.byteLength - 16);
+      const tag = ciphertextAndTag.subarray(ciphertextAndTag.byteLength - 16);
+      try {
+        const decipher = createDecipheriv("chacha20-poly1305", key, nonce, { authTagLength: 16 });
+        decipher.setAuthTag(tag);
+        const dec = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+        return new Uint8Array(dec);
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+// Golden fixtures generated with stock `age v1.4.0` (`age-keygen -pq=false` + `age -p` + `age -r`).
+const STOCK_AGE_GOLDEN_PASSPHRASE = "copper-kettle-wildflower-stout";
+const STOCK_AGE_GOLDEN_IDENTITY =
+  "AGE-SECRET-KEY-1E9WUL70AKWYQWRZ439MDYCNGQ5MT2EDEKYEZCDRPXRJ8GF0U3QNQ8XGX8D";
+const STOCK_AGE_GOLDEN_BUNDLE_B64 =
+  "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNjcnlwdCBUQ3BxZ2EyNHY1RFN2Y0xmVjJOMXF3IDE4CnFZZllWQ251aUJVUGNwdEdaMlBnamlhWDhMS3ZRTnJTVnJzM2V3ay9oT0EKLS0tIFFObUNzYnJ5anRqbStJM0NZMjRrK3N0ZnJzSTUvK1JQVCtwMFdqZ2hYNVUKlakR7wlbKDpQMp241GRJIMZPpmm9ipgoypmWG9TRxIA+oOIhrlL3W1hJJfpikiKfxKWvq4J4Y3Pk+/vOCuU1mHUhNrPICJK7aGwBwnX1577eTM6kaAVNO6fcjr2/1uWYMhTdJZuEkIGtn7lI3L+RvcRkRHYkFh9gKi57cae8okd2ZqSjGF0MIO/MU4aZ4xXc/a7AJd6VoDOYNe1u3WvpNOXXlCbL9+NSNL9BGRrW7xBhTYAXltH9w7LU2lYT7nxLlwAmny6AD1mj1PJ2cVIQUPxyF1ZuwrXKCXtnvSI=";
+const STOCK_AGE_GOLDEN_ARCHIVE_B64 =
+  "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBBSW9pZkRMeFBMRnNrdURnT1kvSlc3S0JGVEE5T3hSNGxTc2pYMXlPOGtrClA3amx0QkdyRTVhK0xxMzAyL0RBenNYOURHS0M5T3lxZ0c2M0g4a1N5S1kKLS0tIEZrbStIUmRCcDJQZ09ueWNXTWZIbWNSVCt4cEJBd3lqUytSYTVnT2o4QUkKId8uyfNTeT84w5+Ah6fs6ZKBWDnaqkdgc+0lOOXZkT6Fo5/TeshgLRxli2GLW0RCEuZHKHB1yVaXN8QbdtR7KXyFmYGKWE2m2XM=";
+
 describe("Backup passphrase strength & ADR-0012 crypto", () => {
-  it("uses a phone-safe default scrypt work factor (logN=16, 64 MiB RAM) to avoid OOM on mobile", () => {
-    expect(DEFAULT_SCRYPT_WORK_FACTOR).toBe(16);
+  it("keeps DEFAULT_SCRYPT_WORK_FACTOR above age's default (19 > 18) per ADR-0012", () => {
+    expect(DEFAULT_SCRYPT_WORK_FACTOR).toBe(19);
   });
+
+  it("interoperates bidirectionally between native OpenSSL scrypt, web pure-JS age-encryption, and stock age CLI", async () => {
+    const nativeBackend = createNodeOpenSslBackend();
+
+    // 1. Stock Go `age v1.4.0` bundle + archive -> unlocked by native OpenSSL scrypt backend
+    const stockBundleBytes = new Uint8Array(Buffer.from(STOCK_AGE_GOLDEN_BUNDLE_B64, "base64"));
+    const stockArchiveBytes = new Uint8Array(Buffer.from(STOCK_AGE_GOLDEN_ARCHIVE_B64, "base64"));
+    const openedStockRecovery = await openPassphraseBundle(
+      stockBundleBytes,
+      STOCK_AGE_GOLDEN_PASSPHRASE,
+      { nativeBackend },
+    );
+    expect(parseRecoveryFile(openedStockRecovery)).toEqual([STOCK_AGE_GOLDEN_IDENTITY]);
+
+    const decryptedStockZip = await decryptArchiveWithPassphraseBundle(
+      stockArchiveBytes,
+      stockBundleBytes,
+      STOCK_AGE_GOLDEN_PASSPHRASE,
+      { nativeBackend },
+    );
+    expect(new TextDecoder().decode(decryptedStockZip)).toBe(
+      'PK\x03\x04{"manifest":"stock-age-v1.4.0-golden"}',
+    );
+
+    // 2. Native OpenSSL scrypt bundle (sealed as on a phone) -> opened by web pure-JS age-encryption
+    const keySet = await createBackupKeySet();
+    const expectedRecovery = formatRecoveryFile(keySet);
+    const phoneSealed = await sealPassphraseBundle(keySet, STOCK_AGE_GOLDEN_PASSPHRASE, {
+      scryptWorkFactor: 18,
+      nativeBackend,
+    });
+    const headerPreview = new TextDecoder().decode(phoneSealed.bytes.subarray(0, 64));
+    expect(headerPreview).toMatch(/^age-encryption\.org\/v1\n-> scrypt [A-Za-z0-9+/]{22} 18\n/);
+
+    const openedOnWeb = await openPassphraseBundle(phoneSealed.bytes, STOCK_AGE_GOLDEN_PASSPHRASE, {
+      nativeBackend: null,
+    });
+    expect(openedOnWeb).toBe(expectedRecovery);
+
+    // 3. Web pure-JS bundle -> opened by native OpenSSL scrypt backend
+    const webSealed = await sealPassphraseBundle(keySet, STOCK_AGE_GOLDEN_PASSPHRASE, {
+      scryptWorkFactor: TEST_SCRYPT_WORK_FACTOR,
+      nativeBackend: null,
+    });
+    const openedOnPhone = await openPassphraseBundle(webSealed.bytes, STOCK_AGE_GOLDEN_PASSPHRASE, {
+      nativeBackend,
+    });
+    expect(openedOnPhone).toBe(expectedRecovery);
+
+    // 4. Rejects invalid scrypt stanzas per age v1 specification
+    const nativeIdentity = createNativeScryptIdentity(STOCK_AGE_GOLDEN_PASSPHRASE, nativeBackend);
+    await expect(
+      nativeIdentity.unwrapFileKey([
+        { args: ["scrypt", "TCpqga24v5DSvcLfV2N1qw", "18"], body: new Uint8Array(32) },
+        {
+          args: ["X25519", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
+          body: new Uint8Array(32),
+        },
+      ]),
+    ).rejects.toThrow(/only one/);
+    await expect(
+      nativeIdentity.unwrapFileKey([
+        { args: ["scrypt", "TCpqga24v5DSvcLfV2N1qw", "21"], body: new Uint8Array(32) },
+      ]),
+    ).rejects.toThrow(/too high/);
+    await expect(
+      nativeIdentity.unwrapFileKey([
+        { args: ["scrypt", "TCpqga24v5DSvcLfV2N1qw==", "18"], body: new Uint8Array(32) },
+      ]),
+    ).rejects.toThrow(/invalid scrypt stanza/);
+
+    // 5. When stock `age` CLI is available on PATH, also verify live `age -d` opens our phone-sealed bundle
+    const hasAgeCli = spawnSync("age", ["--version"], { encoding: "utf8" }).status === 0;
+    const hasExpect = spawnSync("expect", ["-v"], { encoding: "utf8" }).status === 0;
+    if (hasAgeCli && hasExpect) {
+      const workDir = mkdtempSync(join(tmpdir(), "brew-bruvs-age-interop-"));
+      try {
+        const bundlePath = join(workDir, "phone-bundle.txt.age");
+        const outPath = join(workDir, "decrypted.txt");
+        writeFileSync(bundlePath, phoneSealed.bytes);
+        const res = spawnSync(
+          "expect",
+          [
+            "-c",
+            `set timeout 20; spawn age -d -o "${outPath}" "${bundlePath}"; expect "Enter passphrase"; send "${STOCK_AGE_GOLDEN_PASSPHRASE}\\r"; expect eof`,
+          ],
+          { encoding: "utf8" },
+        );
+        expect(res.status).toBe(0);
+        expect(readFileSync(outPath, "utf8")).toBe(expectedRecovery);
+      } finally {
+        rmSync(workDir, { recursive: true, force: true });
+      }
+    }
+  }, 20_000);
 
   it("works in a simulated Hermes native runtime without crypto.subtle, getRandomValues, or ReadableStream-capable Response", async () => {
     const originalCrypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
     const originalResponse = globalThis.Response;
-
-    const mockExpoShim: NativeCryptoShim = {
-      getRandomValues<T extends ArrayBufferView>(arr: T): T {
-        randomFillSync(new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength));
-        return arr;
-      },
-      async sha256(bytes: Uint8Array): Promise<ArrayBuffer> {
-        const digest = createHash("sha256").update(bytes).digest();
-        return digest.buffer.slice(digest.byteOffset, digest.byteOffset + digest.byteLength);
-      },
-    };
+    const nativeBackend = createNodeOpenSslBackend();
 
     try {
       // Simulate Hermes: no crypto.getRandomValues, no crypto.subtle
@@ -110,13 +265,14 @@ describe("Backup passphrase strength & ADR-0012 crypto", () => {
         }
       } as unknown as typeof Response;
 
-      await ensureNativeCryptoRuntime(mockExpoShim);
+      await ensureNativeCryptoRuntime(nativeBackend);
 
       const passphrase = "copper-kettle-wildflower-stout";
       const keySet = await createBackupKeySet();
       const active = getActiveBackupKey(keySet);
       const bundle = await sealPassphraseBundle(keySet, passphrase, {
         scryptWorkFactor: TEST_SCRYPT_WORK_FACTOR,
+        nativeBackend,
       });
       const plainZip = makeFakeZipBytes('{"manifest":"hermes-sim"}');
       const encrypted = await encryptBytesToRecipient(plainZip, active.recipient);
@@ -124,10 +280,11 @@ describe("Backup passphrase strength & ADR-0012 crypto", () => {
         encrypted,
         bundle.bytes,
         passphrase,
+        { nativeBackend },
       );
       expect(decrypted).toEqual(plainZip);
 
-      const summary = await inspectDecryptedArchive(decrypted, mockExpoShim);
+      const summary = await inspectDecryptedArchive(decrypted, nativeBackend);
       expect(summary.isValidZip).toBe(true);
       expect(summary.sha256Hex).toMatch(/^[0-9a-f]{64}$/);
     } finally {

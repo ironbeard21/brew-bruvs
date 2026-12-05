@@ -1,5 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Decrypter, Encrypter, generateX25519Identity, identityToRecipient } from "age-encryption";
+import {
+  Decrypter,
+  Encrypter,
+  generateX25519Identity,
+  type Identity,
+  identityToRecipient,
+  type Recipient,
+  Stanza,
+} from "age-encryption";
+import {
+  loadNativeCryptoBackend,
+  type NativeCryptoBackend,
+  type NativeScryptParams,
+} from "./nativeCrypto";
+
+export type { NativeCryptoBackend, NativeScryptParams };
 
 /**
  * Versioned acknowledgement text mandated by ADR-0012.
@@ -14,15 +29,20 @@ export const WEB_APP_BACKUP_WARNING =
   "You are using the web app served by your server. An operator who changes the web app's code could capture a passphrase, recovery file, or restored data entered here. For the strongest protection against an active server operator, create keys and restore in the Brew-Bruvs app from the App Store or Play Store, or decrypt archives locally with stock age.";
 
 /**
- * Default scrypt log2(N) work factor (r=8, p=1 => 2^16 * 1 KiB = 64 MiB RAM).
- * Pure-JS scrypt on Hermes requires 1024 * 2^logN bytes of contiguous memory:
- * logN=18 (256 MiB) and logN=19 (512 MiB) risk out-of-memory kills and multi-second
- * UI freezes on mid-range phones. Web and mobile share logN=16 so any bundle sealed
- * on web can always be restored on a phone, paired with strong passphrase enforcement.
+ * Default scrypt log2(N) work factor (ADR-0012: above stock `age`'s default of 18,
+ * tuned so unlocking takes about a second on a phone).
+ * On iOS and Android, scrypt runs in native OpenSSL C++ off the JS thread via
+ * `react-native-quick-crypto`; web uses pure-JS `age-encryption` at the exact same
+ * work factor so bundles are 100% interoperable across web, mobile, and stock `age`.
  */
-export const DEFAULT_SCRYPT_WORK_FACTOR = 16;
+export const DEFAULT_SCRYPT_WORK_FACTOR = 19;
 export const MIN_PASSPHRASE_LENGTH = 12;
 export const MIN_PASSPHRASE_ENTROPY_BITS = 50;
+
+const AGE_SCRYPT_LABEL = new TextEncoder().encode("age-encryption.org/v1/scrypt");
+const AGE_SCRYPT_MAX_LOG_N = 20;
+const AGE_FILE_KEY_NONCE = new Uint8Array(12);
+const SCRYPT_MAXMEM_HEADROOM_BYTES = 32 * 1024 * 1024;
 
 export type PassphraseStrengthLabel = "Too weak" | "Weak" | "Fair" | "Strong" | "Very strong";
 
@@ -34,40 +54,15 @@ export interface PassphraseStrengthResult {
   feedback: string;
 }
 
-export interface NativeCryptoShim {
-  getRandomValues<T extends ArrayBufferView>(array: T): T;
-  sha256(bytes: Uint8Array): Promise<ArrayBuffer>;
-}
-
-let cachedNativeShim: NativeCryptoShim | null = null;
-
-async function loadExpoCryptoShim(): Promise<NativeCryptoShim> {
-  if (cachedNativeShim) return cachedNativeShim;
-  const ExpoCrypto = await import("expo-crypto");
-  cachedNativeShim = {
-    getRandomValues<T extends ArrayBufferView>(array: T): T {
-      return ExpoCrypto.getRandomValues(
-        array as unknown as Parameters<typeof ExpoCrypto.getRandomValues>[0],
-      ) as unknown as T;
-    },
-    async sha256(bytes: Uint8Array): Promise<ArrayBuffer> {
-      const buf = bytes.buffer.slice(
-        bytes.byteOffset,
-        bytes.byteOffset + bytes.byteLength,
-      ) as ArrayBuffer;
-      return ExpoCrypto.digest(ExpoCrypto.CryptoDigestAlgorithm.SHA256, new Uint8Array(buf));
-    },
-  };
-  return cachedNativeShim;
-}
-
 /**
  * Ensures `globalThis.crypto.getRandomValues` is available on native runtimes (Hermes)
- * via `expo-crypto`, and ensures `age-encryption`'s X25519 WebCrypto detection cleanly
- * falls back to `@noble/curves/ed25519` instead of throwing TypeError when `crypto.subtle`
- * is missing.
+ * via `react-native-quick-crypto`, and ensures `age-encryption`'s X25519 WebCrypto
+ * detection cleanly falls back to `@noble/curves/ed25519` instead of throwing TypeError
+ * when `crypto.subtle` is missing.
  */
-export async function ensureNativeCryptoRuntime(shimOverride?: NativeCryptoShim): Promise<void> {
+export async function ensureNativeCryptoRuntime(
+  backendOverride?: NativeCryptoBackend | null,
+): Promise<void> {
   const g = globalThis as unknown as {
     crypto?: {
       getRandomValues?: <T extends ArrayBufferView>(array: T) => T;
@@ -79,11 +74,14 @@ export async function ensureNativeCryptoRuntime(shimOverride?: NativeCryptoShim)
   };
 
   if (typeof g.crypto?.getRandomValues !== "function") {
-    const shim = shimOverride ?? (await loadExpoCryptoShim());
-    if (!g.crypto) {
-      g.crypto = {};
+    const backend =
+      backendOverride !== undefined ? backendOverride : await loadNativeCryptoBackend();
+    if (backend) {
+      if (!g.crypto) {
+        g.crypto = {};
+      }
+      g.crypto.getRandomValues = (array) => backend.getRandomValues(array);
     }
-    g.crypto.getRandomValues = (array) => shim.getRandomValues(array);
   }
 
   // `age-encryption/dist/x25519.js` only falls back to `@noble/curves` on ReferenceError
@@ -504,26 +502,171 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return out;
 }
 
+function bytesToBase64NoPad(bytes: Uint8Array): string {
+  return bytesToBase64(bytes).replace(/=+$/, "");
+}
+
+function base64NoPadToBytes(encoded: string): Uint8Array | null {
+  if (!encoded || encoded.length % 4 === 1 || !/^[A-Za-z0-9+/]+$/.test(encoded)) {
+    return null;
+  }
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const byteLen = Math.floor((encoded.length * 3) / 4);
+  const out = new Uint8Array(byteLen);
+  let outIdx = 0;
+  for (let i = 0; i < encoded.length; i += 4) {
+    const c0 = alphabet.indexOf(encoded[i] as string);
+    const c1 = alphabet.indexOf(encoded[i + 1] as string);
+    const c2 = i + 2 < encoded.length ? alphabet.indexOf(encoded[i + 2] as string) : 0;
+    const c3 = i + 3 < encoded.length ? alphabet.indexOf(encoded[i + 3] as string) : 0;
+    if (c0 < 0 || c1 < 0 || c2 < 0 || c3 < 0) return null;
+    const triple = (c0 << 18) | (c1 << 12) | (c2 << 6) | c3;
+    out[outIdx++] = (triple >> 16) & 0xff;
+    if (i + 2 < encoded.length) out[outIdx++] = (triple >> 8) & 0xff;
+    if (i + 3 < encoded.length) out[outIdx++] = triple & 0xff;
+  }
+  // Reject non-canonical trailing bits just like stock age's base64nopad decoder.
+  if (bytesToBase64NoPad(out) !== encoded) {
+    return null;
+  }
+  return out;
+}
+
+function scryptMaxMemBytes(logN: number): number {
+  return 128 * 8 * 2 ** logN + SCRYPT_MAXMEM_HEADROOM_BYTES;
+}
+
+function buildAgeScryptSalt(salt16: Uint8Array): Uint8Array {
+  const labelAndSalt = new Uint8Array(AGE_SCRYPT_LABEL.byteLength + salt16.byteLength);
+  labelAndSalt.set(AGE_SCRYPT_LABEL, 0);
+  labelAndSalt.set(salt16, AGE_SCRYPT_LABEL.byteLength);
+  return labelAndSalt;
+}
+
 /**
- * Encrypts the user's recovery file into an `age` scrypt passphrase bundle.
+ * Stock-`age`-compatible `scrypt` Recipient that delegates key derivation off the JS
+ * thread to native OpenSSL C++ (`react-native-quick-crypto`).
+ */
+export function createNativeScryptRecipient(
+  passphrase: string,
+  logN: number,
+  backend: NativeCryptoBackend,
+): Recipient {
+  if (!Number.isInteger(logN) || logN < 1 || logN > AGE_SCRYPT_MAX_LOG_N) {
+    throw new Error(`Unsupported scrypt work factor: ${logN}`);
+  }
+  return {
+    async wrapFileKey(fileKey: Uint8Array): Promise<Stanza[]> {
+      const salt = backend.getRandomValues(new Uint8Array(16));
+      const labelAndSalt = buildAgeScryptSalt(salt);
+      const passphraseBytes = new TextEncoder().encode(passphrase);
+      const key = await backend.scrypt(passphraseBytes, labelAndSalt, {
+        N: 2 ** logN,
+        r: 8,
+        p: 1,
+        dkLen: 32,
+        maxmem: scryptMaxMemBytes(logN),
+      });
+      try {
+        const body = backend.chacha20Poly1305Encrypt(key, AGE_FILE_KEY_NONCE, fileKey);
+        return [new Stanza(["scrypt", bytesToBase64NoPad(salt), String(logN)], body)];
+      } finally {
+        key.fill(0);
+        passphraseBytes.fill(0);
+      }
+    },
+  };
+}
+
+/**
+ * Stock-`age`-compatible `scrypt` Identity that runs key derivation off the JS thread
+ * via native OpenSSL C++ (`react-native-quick-crypto`), enforcing the exact age v1
+ * scrypt header validation rules.
+ */
+export function createNativeScryptIdentity(
+  passphrase: string,
+  backend: NativeCryptoBackend,
+): Identity {
+  return {
+    async unwrapFileKey(stanzas: Stanza[]): Promise<Uint8Array | null> {
+      for (const s of stanzas) {
+        if (s.args.length < 1 || s.args[0] !== "scrypt") {
+          continue;
+        }
+        if (stanzas.length !== 1) {
+          throw new Error("scrypt recipient is not the only one in the header");
+        }
+        if (s.args.length !== 3) {
+          throw new Error("invalid scrypt stanza");
+        }
+        const saltArg = s.args[1] ?? "";
+        const workFactorArg = s.args[2] ?? "";
+        if (!/^[1-9][0-9]*$/.test(workFactorArg)) {
+          throw new Error("invalid scrypt stanza");
+        }
+        const salt = base64NoPadToBytes(saltArg);
+        if (salt?.byteLength !== 16) {
+          throw new Error("invalid scrypt stanza");
+        }
+        const logN = Number(workFactorArg);
+        if (!Number.isSafeInteger(logN) || logN > AGE_SCRYPT_MAX_LOG_N) {
+          throw new Error("scrypt work factor is too high");
+        }
+        if (s.body.byteLength !== 32) {
+          throw new Error("invalid stanza");
+        }
+
+        const labelAndSalt = buildAgeScryptSalt(salt);
+        const passphraseBytes = new TextEncoder().encode(passphrase);
+        const key = await backend.scrypt(passphraseBytes, labelAndSalt, {
+          N: 2 ** logN,
+          r: 8,
+          p: 1,
+          dkLen: 32,
+          maxmem: scryptMaxMemBytes(logN),
+        });
+        try {
+          const fileKey = backend.chacha20Poly1305Decrypt(key, AGE_FILE_KEY_NONCE, s.body);
+          if (fileKey !== null && fileKey.byteLength === 16) {
+            return fileKey;
+          }
+        } finally {
+          key.fill(0);
+          passphraseBytes.fill(0);
+        }
+      }
+      return null;
+    },
+  };
+}
+
+/**
+ * Encrypts the user's recovery file into a stock-`age`-compatible scrypt passphrase bundle.
+ * Uses native off-thread OpenSSL scrypt on iOS/Android and pure-JS `age-encryption` on web.
  * Refuses weak passphrases per ADR-0012.
  */
 export async function sealPassphraseBundle(
   keySet: BackupKeySet,
   passphrase: string,
-  opts: { scryptWorkFactor?: number } = {},
+  opts: { scryptWorkFactor?: number; nativeBackend?: NativeCryptoBackend | null } = {},
 ): Promise<SealedPassphraseBundle> {
   const strength = evaluatePassphraseStrength(passphrase);
   if (!strength.ok) {
     throw new Error(strength.feedback);
   }
-  await ensureNativeCryptoRuntime();
+  const backend =
+    opts.nativeBackend !== undefined ? opts.nativeBackend : await loadNativeCryptoBackend();
+  await ensureNativeCryptoRuntime(backend);
 
   const scryptWorkFactor = opts.scryptWorkFactor ?? DEFAULT_SCRYPT_WORK_FACTOR;
   const recoveryText = formatRecoveryFile(keySet);
   const encrypter = new Encrypter();
-  encrypter.setPassphrase(passphrase);
-  encrypter.setScryptWorkFactor(scryptWorkFactor);
+  if (backend) {
+    encrypter.addRecipient(createNativeScryptRecipient(passphrase, scryptWorkFactor, backend));
+  } else {
+    encrypter.setPassphrase(passphrase);
+    encrypter.setScryptWorkFactor(scryptWorkFactor);
+  }
   const bytes = await encryptViaStream(encrypter, new TextEncoder().encode(recoveryText));
 
   return {
@@ -537,17 +680,25 @@ export async function sealPassphraseBundle(
 
 /**
  * Opens an `age` scrypt passphrase bundle and returns the recovery file text.
+ * Uses native off-thread OpenSSL scrypt on iOS/Android and pure-JS `age-encryption` on web.
  */
 export async function openPassphraseBundle(
   bundleBytes: Uint8Array,
   passphrase: string,
+  opts: { nativeBackend?: NativeCryptoBackend | null } = {},
 ): Promise<string> {
   if (!passphrase) {
     throw new Error("Enter your backup passphrase to unlock the passphrase bundle.");
   }
-  await ensureNativeCryptoRuntime();
+  const backend =
+    opts.nativeBackend !== undefined ? opts.nativeBackend : await loadNativeCryptoBackend();
+  await ensureNativeCryptoRuntime(backend);
   const decrypter = new Decrypter();
-  decrypter.addPassphrase(passphrase);
+  if (backend) {
+    decrypter.addIdentity(createNativeScryptIdentity(passphrase, backend));
+  } else {
+    decrypter.addPassphrase(passphrase);
+  }
   try {
     const plainBytes = await decryptViaStream(decrypter, bundleBytes);
     const recoveryText = new TextDecoder("utf-8").decode(plainBytes);
@@ -607,8 +758,9 @@ export async function decryptArchiveWithPassphraseBundle(
   archiveBytes: Uint8Array,
   bundleBytes: Uint8Array,
   passphrase: string,
+  opts: { nativeBackend?: NativeCryptoBackend | null } = {},
 ): Promise<Uint8Array> {
-  const recoveryText = await openPassphraseBundle(bundleBytes, passphrase);
+  const recoveryText = await openPassphraseBundle(bundleBytes, passphrase, opts);
   return decryptArchiveWithRecoveryFile(archiveBytes, recoveryText);
 }
 
@@ -630,7 +782,7 @@ function bufferToHex(buf: ArrayBuffer): string {
 
 export async function inspectDecryptedArchive(
   bytes: Uint8Array,
-  shimOverride?: NativeCryptoShim,
+  backendOverride?: NativeCryptoBackend | null,
 ): Promise<DecryptedArchiveSummary> {
   let sha256Hex: string | null = null;
   if (typeof globalThis.crypto?.subtle?.digest === "function") {
@@ -647,9 +799,12 @@ export async function inspectDecryptedArchive(
   }
   if (sha256Hex === null) {
     try {
-      const shim = shimOverride ?? (await loadExpoCryptoShim());
-      const digest = await shim.sha256(bytes);
-      sha256Hex = bufferToHex(digest);
+      const backend =
+        backendOverride !== undefined ? backendOverride : await loadNativeCryptoBackend();
+      if (backend) {
+        const digest = await backend.sha256(bytes);
+        sha256Hex = bufferToHex(digest);
+      }
     } catch {
       sha256Hex = null;
     }
