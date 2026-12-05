@@ -2783,6 +2783,10 @@
             "type": ["string", "null"],
             "format": "uuid"
           },
+          "labelId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
           "visibleToSubjectReaders": {
             "type": "boolean"
           },
@@ -2848,6 +2852,7 @@
           "inventoryItemId",
           "equipmentItemId",
           "equipmentProfileId",
+          "labelId",
           "visibleToSubjectReaders",
           "scores",
           "visibility",
@@ -2889,9 +2894,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "labelId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "visibleToSubjectReaders": {
             "type": "boolean",
-            "description": "Also let whoever can read the note's subject read the note. Off unless asked for; needs a subject"
+            "description": "Also let whoever can read the note's subject read the note. Off unless asked for; needs a subject, and share on the note: a brewery's note needs one of its owners"
           },
           "scores": {
             "$ref": "#/components/schemas/TastingScores"
@@ -2904,7 +2913,7 @@
         },
         "required": ["body"],
         "additionalProperties": false,
-        "description": "A note about one object, or with no subject about its owner: you, or the brewery given in breweryId"
+        "description": "A note about one object, or with no subject about its owner: you, or the brewery given in breweryId. A note about a brewery's batch goes in its batch log: it needs contribute on the batch, and the brewery can read it"
       },
       "TastingScores": {
         "type": "object",
@@ -8496,6 +8505,15 @@
           {
             "schema": {
               "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "labelId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": ["true", "false"],
               "default": "false",
               "description": "Only notes about no object: about their owner"
@@ -8606,6 +8624,7 @@
         ],
         "operationId": "createNote",
         "summary": "Write a note about an object, about yourself, or about a brewery; tasting notes can have scores",
+        "description": "A note about a brewery's batch goes in that batch's log: writing it needs contribute on the batch, and everyone in the brewery can read it, whatever its visibility.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8638,6 +8657,16 @@
             }
           },
           "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Error",
             "content": {
               "application/json": {

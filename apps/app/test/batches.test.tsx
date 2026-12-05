@@ -274,6 +274,7 @@ describe("BatchNotesSection", () => {
         inventoryItemId: null,
         equipmentItemId: null,
         equipmentProfileId: null,
+        labelId: null,
         visibleToSubjectReaders: false,
         scores: {
           aroma: 10,

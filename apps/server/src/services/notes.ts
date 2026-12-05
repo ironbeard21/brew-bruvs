@@ -7,7 +7,7 @@ import { and, desc, eq, exists, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { NoteInput, NotePatch, TastingScores } from "../contracts/batches.ts";
 import { ApiError } from "../errors.ts";
-import type { Action, User } from "../permissions.ts";
+import { type Action, can, type User } from "../permissions.ts";
 import {
   allowedActions,
   authorizeRow,
@@ -24,8 +24,16 @@ import {
   type Tx,
 } from "./access.ts";
 
-const { notes, recipes, batches, inventoryItems, equipmentItems, equipmentProfiles, shares } =
-  schema;
+const {
+  notes,
+  recipes,
+  batches,
+  inventoryItems,
+  equipmentItems,
+  equipmentProfiles,
+  labels,
+  shares,
+} = schema;
 type NoteRow = typeof notes.$inferSelect;
 
 /** What a note can be about: its field, the object's type, and the object's table. */
@@ -35,6 +43,7 @@ const SUBJECTS = [
   ["inventoryItemId", "inventory_item", inventoryItems],
   ["equipmentItemId", "equipment_item", equipmentItems],
   ["equipmentProfileId", "equipment_profile", equipmentProfiles],
+  ["labelId", "label", labels],
 ] as const;
 type SubjectKey = (typeof SUBJECTS)[number][0];
 
@@ -115,6 +124,7 @@ function view(row: NoteRow) {
     inventoryItemId: row.inventoryItemId,
     equipmentItemId: row.equipmentItemId,
     equipmentProfileId: row.equipmentProfileId,
+    labelId: row.labelId,
     visibleToSubjectReaders: row.visibleToSubjectReaders,
     scores,
     visibility: row.visibility,
@@ -197,7 +207,8 @@ export function createNoteService(db: Db, opts: { baseUrl: string }) {
     /**
      * A note about something needs read access to it, and the note is yours and private. A note on
      * a brewery's batch goes in the batch log instead: it needs "contribute" (so not viewers),
-     * stays yours to edit, and the brewery can read it.
+     * stays yours to edit, and the brewery can read it. Showing a note to its subject's readers
+     * needs share on it, so only the brewery's owners can show a brewery's note.
      */
     async create(viewer: User | null, input: z.infer<typeof NoteInput>) {
       const user = signedIn(viewer);
@@ -213,6 +224,13 @@ export function createNoteService(db: Db, opts: { baseUrl: string }) {
           const action = batchLog ? "contribute" : "read";
           await authorizeRow(tx, user, action, subject.type, found, what);
         }
+        const shown = input.visibleToSubjectReaders ?? false;
+        if (shown) {
+          // A new note has no shares yet: only its owner counts.
+          if (!can(user, "share", { owner: ownerOf(owner), visibility: "private", shares: [] })) {
+            throw new ApiError(403, "forbidden", "Only the brewery's owners can show its notes");
+          }
+        }
         const id = await newId(tx);
         const [row] = await tx
           .insert(notes)
@@ -223,7 +241,7 @@ export function createNoteService(db: Db, opts: { baseUrl: string }) {
             kind: input.kind,
             body: input.body,
             ...(subject ? { [subject.key]: subject.id } : {}),
-            visibleToSubjectReaders: input.visibleToSubjectReaders ?? false,
+            visibleToSubjectReaders: shown,
             ...scoreColumns(input.scores),
           })
           .returning();

@@ -207,6 +207,7 @@ const routes = {
         inventoryItemId: z.uuid().optional(),
         equipmentItemId: z.uuid().optional(),
         equipmentProfileId: z.uuid().optional(),
+        labelId: z.uuid().optional(),
         standalone: z
           .enum(["true", "false"])
           .default("false")
@@ -232,8 +233,10 @@ const routes = {
     operationId: "createNote",
     summary:
       "Write a note about an object, about yourself, or about a brewery; tasting notes can have scores",
+    description:
+      "A note about a brewery's batch goes in that batch's log: writing it needs contribute on the batch, and everyone in the brewery can read it, whatever its visibility.",
     request: body(NoteInput),
-    responses: { 201: json(Note, "Created"), ...errorResponses(400, 401, 404) },
+    responses: { 201: json(Note, "Created"), ...errorResponses(400, 401, 403, 404) },
   }),
   getNote: createRoute({
     ...note,

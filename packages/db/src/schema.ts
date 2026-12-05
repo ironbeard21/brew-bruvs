@@ -752,6 +752,7 @@ export const notes = pgTable(
     equipmentProfileId: uuid("equipment_profile_id").references(() => equipmentProfiles.id, {
       onDelete: "cascade",
     }),
+    labelId: uuid("label_id").references((): AnyPgColumn => labels.id, { onDelete: "cascade" }),
     // Also readable by whoever can read the subject. Always chosen when writing, never a default.
     visibleToSubjectReaders: boolean("visible_to_subject_readers").notNull().default(false),
     kind: noteKind("kind").notNull().default("general"),
@@ -767,11 +768,11 @@ export const notes = pgTable(
     ...ownerChecks("notes", t),
     check(
       "notes_one_subject",
-      sql`num_nonnulls(${t.recipeId}, ${t.batchId}, ${t.inventoryItemId}, ${t.equipmentItemId}, ${t.equipmentProfileId}) <= 1`,
+      sql`num_nonnulls(${t.recipeId}, ${t.batchId}, ${t.inventoryItemId}, ${t.equipmentItemId}, ${t.equipmentProfileId}, ${t.labelId}) <= 1`,
     ),
     check(
       "notes_subject_readers_need_subject",
-      sql`NOT ${t.visibleToSubjectReaders} OR num_nonnulls(${t.recipeId}, ${t.batchId}, ${t.inventoryItemId}, ${t.equipmentItemId}, ${t.equipmentProfileId}) = 1`,
+      sql`NOT ${t.visibleToSubjectReaders} OR num_nonnulls(${t.recipeId}, ${t.batchId}, ${t.inventoryItemId}, ${t.equipmentItemId}, ${t.equipmentProfileId}, ${t.labelId}) = 1`,
     ),
     check(
       "notes_scores_only_tasting",
@@ -790,6 +791,7 @@ export const notes = pgTable(
     index().on(t.inventoryItemId),
     index().on(t.equipmentItemId),
     index().on(t.equipmentProfileId),
+    index().on(t.labelId),
   ],
 );
 

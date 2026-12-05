@@ -1,5 +1,5 @@
 {
-  "id": "c33f2934-e5a9-4d18-8af2-9842714d2303",
+  "id": "4019dd6a-0862-4a41-ad87-c864a8d3bcf0",
   "prevId": "d7527b50-f6d8-47ad-b2ea-f7970ee43f95",
   "version": "7",
   "dialect": "postgresql",
@@ -71,29 +71,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "activity_events_brewery_id_breweries_id_fk": {
           "name": "activity_events_brewery_id_breweries_id_fk",
           "tableFrom": "activity_events",
-          "columnsFrom": ["brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "activity_events_actor_user_id_users_id_fk": {
           "name": "activity_events_actor_user_id_users_id_fk",
           "tableFrom": "activity_events",
-          "columnsFrom": ["actor_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["actor_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -182,10 +182,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"ai_consents\".\"revoked_at\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "ai_consents_provider_id_index": {
           "name": "ai_consents_provider_id_index",
@@ -198,29 +198,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "ai_consents_user_id_users_id_fk": {
           "name": "ai_consents_user_id_users_id_fk",
           "tableFrom": "ai_consents",
-          "columnsFrom": ["user_id"],
           "tableTo": "users",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "ai_consents_provider_id_ai_providers_id_fk": {
           "name": "ai_consents_provider_id_ai_providers_id_fk",
           "tableFrom": "ai_consents",
-          "columnsFrom": ["provider_id"],
           "tableTo": "ai_providers",
+          "columnsFrom": ["provider_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -357,9 +357,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -481,9 +481,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "ai_requests_at_index": {
           "name": "ai_requests_at_index",
@@ -496,9 +496,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "ai_requests_provider_id_index": {
           "name": "ai_requests_provider_id_index",
@@ -511,29 +511,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "ai_requests_user_id_users_id_fk": {
           "name": "ai_requests_user_id_users_id_fk",
           "tableFrom": "ai_requests",
-          "columnsFrom": ["user_id"],
           "tableTo": "users",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "ai_requests_provider_id_ai_providers_id_fk": {
           "name": "ai_requests_provider_id_ai_providers_id_fk",
           "tableFrom": "ai_requests",
-          "columnsFrom": ["provider_id"],
           "tableTo": "ai_providers",
+          "columnsFrom": ["provider_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -628,28 +628,28 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "auth_tokens_user_id_users_id_fk": {
           "name": "auth_tokens_user_id_users_id_fk",
           "tableFrom": "auth_tokens",
-          "columnsFrom": ["user_id"],
           "tableTo": "users",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "auth_tokens_token_hash_unique": {
           "name": "auth_tokens_token_hash_unique",
-          "columns": ["token_hash"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -705,20 +705,20 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "backup_acknowledgements_user_id_users_id_fk": {
           "name": "backup_acknowledgements_user_id_users_id_fk",
           "tableFrom": "backup_acknowledgements",
-          "columnsFrom": ["user_id"],
           "tableTo": "users",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -793,29 +793,29 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"backup_keys\".\"retired_at\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "backup_keys_user_id_users_id_fk": {
           "name": "backup_keys_user_id_users_id_fk",
           "tableFrom": "backup_keys",
-          "columnsFrom": ["user_id"],
           "tableTo": "users",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "backup_keys_key_id_key": {
           "name": "backup_keys_key_id_key",
-          "columns": ["user_id", "key_id"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["user_id", "key_id"]
         }
       },
       "policies": {},
@@ -904,29 +904,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "backup_runs_user_id_users_id_fk": {
           "name": "backup_runs_user_id_users_id_fk",
           "tableFrom": "backup_runs",
-          "columnsFrom": ["user_id"],
           "tableTo": "users",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "backup_runs_cloud_connection_id_cloud_connections_id_fk": {
           "name": "backup_runs_cloud_connection_id_cloud_connections_id_fk",
           "tableFrom": "backup_runs",
-          "columnsFrom": ["cloud_connection_id"],
           "tableTo": "cloud_connections",
+          "columnsFrom": ["cloud_connection_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -996,29 +996,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "batch_status_changes_batch_id_batches_id_fk": {
           "name": "batch_status_changes_batch_id_batches_id_fk",
           "tableFrom": "batch_status_changes",
-          "columnsFrom": ["batch_id"],
           "tableTo": "batches",
+          "columnsFrom": ["batch_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "batch_status_changes_changed_by_user_id_users_id_fk": {
           "name": "batch_status_changes_changed_by_user_id_users_id_fk",
           "tableFrom": "batch_status_changes",
-          "columnsFrom": ["changed_by_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["changed_by_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1149,9 +1149,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "batches_owner_brewery_idx": {
           "name": "batches_owner_brewery_idx",
@@ -1164,9 +1164,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "batches_recipe_version_id_index": {
           "name": "batches_recipe_version_id_index",
@@ -1179,55 +1179,55 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "batches_owner_user_id_users_id_fk": {
           "name": "batches_owner_user_id_users_id_fk",
           "tableFrom": "batches",
-          "columnsFrom": ["owner_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["owner_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "batches_owner_brewery_id_breweries_id_fk": {
           "name": "batches_owner_brewery_id_breweries_id_fk",
           "tableFrom": "batches",
-          "columnsFrom": ["owner_brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["owner_brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "batches_recipe_version_id_recipe_versions_id_fk": {
           "name": "batches_recipe_version_id_recipe_versions_id_fk",
           "tableFrom": "batches",
-          "columnsFrom": ["recipe_version_id"],
           "tableTo": "recipe_versions",
+          "columnsFrom": ["recipe_version_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "batches_equipment_profile_id_equipment_profiles_id_fk": {
           "name": "batches_equipment_profile_id_equipment_profiles_id_fk",
           "tableFrom": "batches",
-          "columnsFrom": ["equipment_profile_id"],
           "tableTo": "equipment_profiles",
+          "columnsFrom": ["equipment_profile_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "batches_uri_unique": {
           "name": "batches_uri_unique",
-          "columns": ["uri"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["uri"]
         }
       },
       "policies": {},
@@ -1312,8 +1312,8 @@
       "uniqueConstraints": {
         "breweries_uri_unique": {
           "name": "breweries_uri_unique",
-          "columns": ["uri"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["uri"]
         }
       },
       "policies": {},
@@ -1400,9 +1400,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "brewery_invites_to_user_id_index": {
           "name": "brewery_invites_to_user_id_index",
@@ -1415,46 +1415,46 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "brewery_invites_brewery_id_breweries_id_fk": {
           "name": "brewery_invites_brewery_id_breweries_id_fk",
           "tableFrom": "brewery_invites",
-          "columnsFrom": ["brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "brewery_invites_to_user_id_users_id_fk": {
           "name": "brewery_invites_to_user_id_users_id_fk",
           "tableFrom": "brewery_invites",
-          "columnsFrom": ["to_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["to_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "brewery_invites_created_by_user_id_users_id_fk": {
           "name": "brewery_invites_created_by_user_id_users_id_fk",
           "tableFrom": "brewery_invites",
-          "columnsFrom": ["created_by_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["created_by_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "brewery_invites_code_hash_unique": {
           "name": "brewery_invites_code_hash_unique",
-          "columns": ["code_hash"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["code_hash"]
         }
       },
       "policies": {},
@@ -1528,37 +1528,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "cloud_connections_user_id_users_id_fk": {
           "name": "cloud_connections_user_id_users_id_fk",
           "tableFrom": "cloud_connections",
-          "columnsFrom": ["user_id"],
           "tableTo": "users",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "cloud_connections_data_key_id_user_data_keys_id_fk": {
           "name": "cloud_connections_data_key_id_user_data_keys_id_fk",
           "tableFrom": "cloud_connections",
-          "columnsFrom": ["data_key_id"],
           "tableTo": "user_data_keys",
+          "columnsFrom": ["data_key_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "cloud_connections_provider_key": {
           "name": "cloud_connections_provider_key",
-          "columns": ["user_id", "provider"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["user_id", "provider"]
         }
       },
       "policies": {},
@@ -1667,9 +1667,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1822,9 +1822,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "equipment_items_owner_brewery_idx": {
           "name": "equipment_items_owner_brewery_idx",
@@ -1837,9 +1837,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "equipment_items_held_by_user_id_index": {
           "name": "equipment_items_held_by_user_id_index",
@@ -1852,55 +1852,55 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "equipment_items_owner_user_id_users_id_fk": {
           "name": "equipment_items_owner_user_id_users_id_fk",
           "tableFrom": "equipment_items",
-          "columnsFrom": ["owner_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["owner_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "equipment_items_owner_brewery_id_breweries_id_fk": {
           "name": "equipment_items_owner_brewery_id_breweries_id_fk",
           "tableFrom": "equipment_items",
-          "columnsFrom": ["owner_brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["owner_brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "equipment_items_catalog_id_equipment_id_fk": {
           "name": "equipment_items_catalog_id_equipment_id_fk",
           "tableFrom": "equipment_items",
-          "columnsFrom": ["catalog_id"],
           "tableTo": "equipment",
+          "columnsFrom": ["catalog_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "equipment_items_held_by_user_id_users_id_fk": {
           "name": "equipment_items_held_by_user_id_users_id_fk",
           "tableFrom": "equipment_items",
-          "columnsFrom": ["held_by_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["held_by_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "equipment_items_uri_unique": {
           "name": "equipment_items_uri_unique",
-          "columns": ["uri"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["uri"]
         }
       },
       "policies": {},
@@ -2042,9 +2042,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "equipment_profiles_owner_brewery_idx": {
           "name": "equipment_profiles_owner_brewery_idx",
@@ -2057,46 +2057,46 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "equipment_profiles_owner_user_id_users_id_fk": {
           "name": "equipment_profiles_owner_user_id_users_id_fk",
           "tableFrom": "equipment_profiles",
-          "columnsFrom": ["owner_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["owner_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "equipment_profiles_owner_brewery_id_breweries_id_fk": {
           "name": "equipment_profiles_owner_brewery_id_breweries_id_fk",
           "tableFrom": "equipment_profiles",
-          "columnsFrom": ["owner_brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["owner_brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "equipment_profiles_catalog_id_equipment_id_fk": {
           "name": "equipment_profiles_catalog_id_equipment_id_fk",
           "tableFrom": "equipment_profiles",
-          "columnsFrom": ["catalog_id"],
           "tableTo": "equipment",
+          "columnsFrom": ["catalog_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "equipment_profiles_uri_unique": {
           "name": "equipment_profiles_uri_unique",
-          "columns": ["uri"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["uri"]
         }
       },
       "policies": {},
@@ -2266,9 +2266,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2433,9 +2433,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2533,9 +2533,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "integrations_owner_brewery_idx": {
           "name": "integrations_owner_brewery_idx",
@@ -2548,9 +2548,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "integrations_batch_id_index": {
           "name": "integrations_batch_id_index",
@@ -2563,46 +2563,46 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "integrations_owner_user_id_users_id_fk": {
           "name": "integrations_owner_user_id_users_id_fk",
           "tableFrom": "integrations",
-          "columnsFrom": ["owner_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["owner_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "integrations_owner_brewery_id_breweries_id_fk": {
           "name": "integrations_owner_brewery_id_breweries_id_fk",
           "tableFrom": "integrations",
-          "columnsFrom": ["owner_brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["owner_brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "integrations_batch_id_batches_id_fk": {
           "name": "integrations_batch_id_batches_id_fk",
           "tableFrom": "integrations",
-          "columnsFrom": ["batch_id"],
           "tableTo": "batches",
+          "columnsFrom": ["batch_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "integrations_token_hash_unique": {
           "name": "integrations_token_hash_unique",
-          "columns": ["token_hash"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -2762,9 +2762,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "inventory_items_owner_brewery_idx": {
           "name": "inventory_items_owner_brewery_idx",
@@ -2777,37 +2777,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "inventory_items_owner_user_id_users_id_fk": {
           "name": "inventory_items_owner_user_id_users_id_fk",
           "tableFrom": "inventory_items",
-          "columnsFrom": ["owner_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["owner_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "inventory_items_owner_brewery_id_breweries_id_fk": {
           "name": "inventory_items_owner_brewery_id_breweries_id_fk",
           "tableFrom": "inventory_items",
-          "columnsFrom": ["owner_brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["owner_brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "inventory_items_uri_unique": {
           "name": "inventory_items_uri_unique",
-          "columns": ["uri"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["uri"]
         }
       },
       "policies": {},
@@ -2899,9 +2899,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "inventory_reservations_inventory_item_id_state_index": {
           "name": "inventory_reservations_inventory_item_id_state_index",
@@ -2920,29 +2920,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "inventory_reservations_batch_id_batches_id_fk": {
           "name": "inventory_reservations_batch_id_batches_id_fk",
           "tableFrom": "inventory_reservations",
-          "columnsFrom": ["batch_id"],
           "tableTo": "batches",
+          "columnsFrom": ["batch_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "inventory_reservations_inventory_item_id_inventory_items_id_fk": {
           "name": "inventory_reservations_inventory_item_id_inventory_items_id_fk",
           "tableFrom": "inventory_reservations",
-          "columnsFrom": ["inventory_item_id"],
           "tableTo": "inventory_items",
+          "columnsFrom": ["inventory_item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3010,28 +3010,28 @@
         "invites_created_by_user_id_users_id_fk": {
           "name": "invites_created_by_user_id_users_id_fk",
           "tableFrom": "invites",
-          "columnsFrom": ["created_by_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["created_by_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "invites_used_by_user_id_users_id_fk": {
           "name": "invites_used_by_user_id_users_id_fk",
           "tableFrom": "invites",
-          "columnsFrom": ["used_by_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["used_by_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "invites_code_hash_unique": {
           "name": "invites_code_hash_unique",
-          "columns": ["code_hash"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["code_hash"]
         }
       },
       "policies": {},
@@ -3147,9 +3147,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "labels_owner_brewery_idx": {
           "name": "labels_owner_brewery_idx",
@@ -3162,9 +3162,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "labels_batch_id_index": {
           "name": "labels_batch_id_index",
@@ -3177,9 +3177,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "labels_recipe_id_index": {
           "name": "labels_recipe_id_index",
@@ -3192,9 +3192,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "labels_image_ids_idx": {
           "name": "labels_image_ids_idx",
@@ -3207,55 +3207,55 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "labels_owner_user_id_users_id_fk": {
           "name": "labels_owner_user_id_users_id_fk",
           "tableFrom": "labels",
-          "columnsFrom": ["owner_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["owner_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "labels_owner_brewery_id_breweries_id_fk": {
           "name": "labels_owner_brewery_id_breweries_id_fk",
           "tableFrom": "labels",
-          "columnsFrom": ["owner_brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["owner_brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "labels_batch_id_batches_id_fk": {
           "name": "labels_batch_id_batches_id_fk",
           "tableFrom": "labels",
-          "columnsFrom": ["batch_id"],
           "tableTo": "batches",
+          "columnsFrom": ["batch_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "labels_recipe_id_recipes_id_fk": {
           "name": "labels_recipe_id_recipes_id_fk",
           "tableFrom": "labels",
-          "columnsFrom": ["recipe_id"],
           "tableTo": "recipes",
+          "columnsFrom": ["recipe_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "labels_uri_unique": {
           "name": "labels_uri_unique",
-          "columns": ["uri"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["uri"]
         }
       },
       "policies": {},
@@ -3314,29 +3314,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "memberships_brewery_id_breweries_id_fk": {
           "name": "memberships_brewery_id_breweries_id_fk",
           "tableFrom": "memberships",
-          "columnsFrom": ["brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "memberships_user_id_users_id_fk": {
           "name": "memberships_user_id_users_id_fk",
           "tableFrom": "memberships",
-          "columnsFrom": ["user_id"],
           "tableTo": "users",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -3462,9 +3462,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -3564,6 +3564,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "label_id": {
+          "name": "label_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "visible_to_subject_readers": {
           "name": "visible_to_subject_readers",
           "type": "boolean",
@@ -3628,9 +3634,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "notes_owner_brewery_idx": {
           "name": "notes_owner_brewery_idx",
@@ -3643,9 +3649,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "notes_recipe_id_index": {
           "name": "notes_recipe_id_index",
@@ -3658,9 +3664,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "notes_batch_id_index": {
           "name": "notes_batch_id_index",
@@ -3673,9 +3679,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "notes_inventory_item_id_index": {
           "name": "notes_inventory_item_id_index",
@@ -3688,9 +3694,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "notes_equipment_item_id_index": {
           "name": "notes_equipment_item_id_index",
@@ -3703,9 +3709,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "notes_equipment_profile_id_index": {
           "name": "notes_equipment_profile_id_index",
@@ -3718,82 +3724,106 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
+        },
+        "notes_label_id_index": {
+          "name": "notes_label_id_index",
+          "columns": [
+            {
+              "expression": "label_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "notes_owner_user_id_users_id_fk": {
           "name": "notes_owner_user_id_users_id_fk",
           "tableFrom": "notes",
-          "columnsFrom": ["owner_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["owner_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "notes_owner_brewery_id_breweries_id_fk": {
           "name": "notes_owner_brewery_id_breweries_id_fk",
           "tableFrom": "notes",
-          "columnsFrom": ["owner_brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["owner_brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "notes_recipe_id_recipes_id_fk": {
           "name": "notes_recipe_id_recipes_id_fk",
           "tableFrom": "notes",
-          "columnsFrom": ["recipe_id"],
           "tableTo": "recipes",
+          "columnsFrom": ["recipe_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "notes_batch_id_batches_id_fk": {
           "name": "notes_batch_id_batches_id_fk",
           "tableFrom": "notes",
-          "columnsFrom": ["batch_id"],
           "tableTo": "batches",
+          "columnsFrom": ["batch_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "notes_inventory_item_id_inventory_items_id_fk": {
           "name": "notes_inventory_item_id_inventory_items_id_fk",
           "tableFrom": "notes",
-          "columnsFrom": ["inventory_item_id"],
           "tableTo": "inventory_items",
+          "columnsFrom": ["inventory_item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "notes_equipment_item_id_equipment_items_id_fk": {
           "name": "notes_equipment_item_id_equipment_items_id_fk",
           "tableFrom": "notes",
-          "columnsFrom": ["equipment_item_id"],
           "tableTo": "equipment_items",
+          "columnsFrom": ["equipment_item_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "notes_equipment_profile_id_equipment_profiles_id_fk": {
           "name": "notes_equipment_profile_id_equipment_profiles_id_fk",
           "tableFrom": "notes",
-          "columnsFrom": ["equipment_profile_id"],
           "tableTo": "equipment_profiles",
+          "columnsFrom": ["equipment_profile_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "notes_label_id_labels_id_fk": {
+          "name": "notes_label_id_labels_id_fk",
+          "tableFrom": "notes",
+          "tableTo": "labels",
+          "columnsFrom": ["label_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "notes_uri_unique": {
           "name": "notes_uri_unique",
-          "columns": ["uri"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["uri"]
         }
       },
       "policies": {},
@@ -3804,11 +3834,11 @@
         },
         "notes_one_subject": {
           "name": "notes_one_subject",
-          "value": "num_nonnulls(\"notes\".\"recipe_id\", \"notes\".\"batch_id\", \"notes\".\"inventory_item_id\", \"notes\".\"equipment_item_id\", \"notes\".\"equipment_profile_id\") <= 1"
+          "value": "num_nonnulls(\"notes\".\"recipe_id\", \"notes\".\"batch_id\", \"notes\".\"inventory_item_id\", \"notes\".\"equipment_item_id\", \"notes\".\"equipment_profile_id\", \"notes\".\"label_id\") <= 1"
         },
         "notes_subject_readers_need_subject": {
           "name": "notes_subject_readers_need_subject",
-          "value": "NOT \"notes\".\"visible_to_subject_readers\" OR num_nonnulls(\"notes\".\"recipe_id\", \"notes\".\"batch_id\", \"notes\".\"inventory_item_id\", \"notes\".\"equipment_item_id\", \"notes\".\"equipment_profile_id\") = 1"
+          "value": "NOT \"notes\".\"visible_to_subject_readers\" OR num_nonnulls(\"notes\".\"recipe_id\", \"notes\".\"batch_id\", \"notes\".\"inventory_item_id\", \"notes\".\"equipment_item_id\", \"notes\".\"equipment_profile_id\", \"notes\".\"label_id\") = 1"
         },
         "notes_scores_only_tasting": {
           "name": "notes_scores_only_tasting",
@@ -3882,37 +3912,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "password_resets_user_id_users_id_fk": {
           "name": "password_resets_user_id_users_id_fk",
           "tableFrom": "password_resets",
-          "columnsFrom": ["user_id"],
           "tableTo": "users",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "password_resets_created_by_user_id_users_id_fk": {
           "name": "password_resets_created_by_user_id_users_id_fk",
           "tableFrom": "password_resets",
-          "columnsFrom": ["created_by_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["created_by_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "password_resets_token_hash_unique": {
           "name": "password_resets_token_hash_unique",
-          "columns": ["token_hash"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -4024,29 +4054,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "readings_batch_id_batches_id_fk": {
           "name": "readings_batch_id_batches_id_fk",
           "tableFrom": "readings",
-          "columnsFrom": ["batch_id"],
           "tableTo": "batches",
+          "columnsFrom": ["batch_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "readings_created_by_user_id_users_id_fk": {
           "name": "readings_created_by_user_id_users_id_fk",
           "tableFrom": "readings",
-          "columnsFrom": ["created_by_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["created_by_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4134,46 +4164,46 @@
         "recipe_versions_recipe_id_recipes_id_fk": {
           "name": "recipe_versions_recipe_id_recipes_id_fk",
           "tableFrom": "recipe_versions",
-          "columnsFrom": ["recipe_id"],
           "tableTo": "recipes",
+          "columnsFrom": ["recipe_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "recipe_versions_style_id_styles_id_fk": {
           "name": "recipe_versions_style_id_styles_id_fk",
           "tableFrom": "recipe_versions",
-          "columnsFrom": ["style_id"],
           "tableTo": "styles",
+          "columnsFrom": ["style_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "recipe_versions_equipment_profile_id_equipment_profiles_id_fk": {
           "name": "recipe_versions_equipment_profile_id_equipment_profiles_id_fk",
           "tableFrom": "recipe_versions",
-          "columnsFrom": ["equipment_profile_id"],
           "tableTo": "equipment_profiles",
+          "columnsFrom": ["equipment_profile_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "recipe_versions_created_by_user_id_users_id_fk": {
           "name": "recipe_versions_created_by_user_id_users_id_fk",
           "tableFrom": "recipe_versions",
-          "columnsFrom": ["created_by_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["created_by_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "recipe_versions_recipe_id_version_unique": {
           "name": "recipe_versions_recipe_id_version_unique",
-          "columns": ["recipe_id", "version"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["recipe_id", "version"]
         }
       },
       "policies": {},
@@ -4318,9 +4348,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "recipes_owner_brewery_idx": {
           "name": "recipes_owner_brewery_idx",
@@ -4333,9 +4363,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "recipes_forked_from_recipe_id_index": {
           "name": "recipes_forked_from_recipe_id_index",
@@ -4348,46 +4378,46 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "recipes_owner_user_id_users_id_fk": {
           "name": "recipes_owner_user_id_users_id_fk",
           "tableFrom": "recipes",
-          "columnsFrom": ["owner_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["owner_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "recipes_owner_brewery_id_breweries_id_fk": {
           "name": "recipes_owner_brewery_id_breweries_id_fk",
           "tableFrom": "recipes",
-          "columnsFrom": ["owner_brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["owner_brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "recipes_forked_from_recipe_id_recipes_id_fk": {
           "name": "recipes_forked_from_recipe_id_recipes_id_fk",
           "tableFrom": "recipes",
-          "columnsFrom": ["forked_from_recipe_id"],
           "tableTo": "recipes",
+          "columnsFrom": ["forked_from_recipe_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "recipes_uri_unique": {
           "name": "recipes_uri_unique",
-          "columns": ["uri"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["uri"]
         }
       },
       "policies": {},
@@ -4479,29 +4509,29 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "reminders_batch_id_batches_id_fk": {
           "name": "reminders_batch_id_batches_id_fk",
           "tableFrom": "reminders",
-          "columnsFrom": ["batch_id"],
           "tableTo": "batches",
+          "columnsFrom": ["batch_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "reminders_created_by_user_id_users_id_fk": {
           "name": "reminders_created_by_user_id_users_id_fk",
           "tableFrom": "reminders",
-          "columnsFrom": ["created_by_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["created_by_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4573,9 +4603,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "shares_to_brewery_id_index": {
           "name": "shares_to_brewery_id_index",
@@ -4588,37 +4618,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "shares_to_user_id_users_id_fk": {
           "name": "shares_to_user_id_users_id_fk",
           "tableFrom": "shares",
-          "columnsFrom": ["to_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["to_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "shares_to_brewery_id_breweries_id_fk": {
           "name": "shares_to_brewery_id_breweries_id_fk",
           "tableFrom": "shares",
-          "columnsFrom": ["to_brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["to_brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "shares_target_key": {
           "name": "shares_target_key",
-          "columns": ["resource_type", "resource_id", "to_user_id", "to_brewery_id"],
-          "nullsNotDistinct": true
+          "nullsNotDistinct": true,
+          "columns": ["resource_type", "resource_id", "to_user_id", "to_brewery_id"]
         }
       },
       "policies": {},
@@ -4781,9 +4811,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -4860,9 +4890,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "uploads_owner_brewery_idx": {
           "name": "uploads_owner_brewery_idx",
@@ -4875,37 +4905,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "uploads_owner_user_id_users_id_fk": {
           "name": "uploads_owner_user_id_users_id_fk",
           "tableFrom": "uploads",
-          "columnsFrom": ["owner_user_id"],
           "tableTo": "users",
+          "columnsFrom": ["owner_user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "uploads_owner_brewery_id_breweries_id_fk": {
           "name": "uploads_owner_brewery_id_breweries_id_fk",
           "tableFrom": "uploads",
-          "columnsFrom": ["owner_brewery_id"],
           "tableTo": "breweries",
+          "columnsFrom": ["owner_brewery_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "uploads_storage_key_unique": {
           "name": "uploads_storage_key_unique",
-          "columns": ["storage_key"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["storage_key"]
         }
       },
       "policies": {},
@@ -4990,9 +5020,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "user_data_keys_master_key_id_index": {
           "name": "user_data_keys_master_key_id_index",
@@ -5005,9 +5035,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "user_data_keys_one_current": {
           "name": "user_data_keys_one_current",
@@ -5020,21 +5050,21 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"user_data_keys\".\"retired_at\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "user_data_keys_user_id_users_id_fk": {
           "name": "user_data_keys_user_id_users_id_fk",
           "tableFrom": "user_data_keys",
-          "columnsFrom": ["user_id"],
           "tableTo": "users",
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5144,15 +5174,15 @@
           "columns": [
             {
               "expression": "lower(\"email\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -5160,13 +5190,13 @@
       "uniqueConstraints": {
         "users_uri_unique": {
           "name": "users_uri_unique",
-          "columns": ["uri"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["uri"]
         },
         "users_oidc_key": {
           "name": "users_oidc_key",
-          "columns": ["oidc_issuer", "oidc_subject"],
-          "nullsNotDistinct": false
+          "nullsNotDistinct": false,
+          "columns": ["oidc_issuer", "oidc_subject"]
         }
       },
       "policies": {},
@@ -5263,9 +5293,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -5331,10 +5361,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"webhook_jobs\".\"failed_at\" IS NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "webhook_jobs_integration_id_index": {
           "name": "webhook_jobs_integration_id_index",
@@ -5347,20 +5377,20 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "webhook_jobs_integration_id_integrations_id_fk": {
           "name": "webhook_jobs_integration_id_integrations_id_fk",
           "tableFrom": "webhook_jobs",
-          "columnsFrom": ["integration_id"],
           "tableTo": "integrations",
+          "columnsFrom": ["integration_id"],
           "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5497,9 +5527,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -5639,10 +5669,10 @@
     }
   },
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

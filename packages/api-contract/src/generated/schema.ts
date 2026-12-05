@@ -1697,7 +1697,10 @@ export interface paths {
         /** Notes you can read, newest first; filter by subject or owner */
         get: operations["listNotes"];
         put?: never;
-        /** Write a note about an object, about yourself, or about a brewery; tasting notes can have scores */
+        /**
+         * Write a note about an object, about yourself, or about a brewery; tasting notes can have scores
+         * @description A note about a brewery's batch goes in that batch's log: writing it needs contribute on the batch, and everyone in the brewery can read it, whatever its visibility.
+         */
         post: operations["createNote"];
         delete?: never;
         options?: never;
@@ -3379,6 +3382,8 @@ export interface components {
             equipmentItemId: string | null;
             /** Format: uuid */
             equipmentProfileId: string | null;
+            /** Format: uuid */
+            labelId: string | null;
             visibleToSubjectReaders: boolean;
             /** @description Tasting notes only */
             scores: {
@@ -3404,7 +3409,7 @@ export interface components {
             createdAt: string;
             updatedAt: string;
         };
-        /** @description A note about one object, or with no subject about its owner: you, or the brewery given in breweryId */
+        /** @description A note about one object, or with no subject about its owner: you, or the brewery given in breweryId. A note about a brewery's batch goes in its batch log: it needs contribute on the batch, and the brewery can read it */
         NoteInput: {
             /**
              * @default general
@@ -3422,7 +3427,9 @@ export interface components {
             equipmentItemId?: string;
             /** Format: uuid */
             equipmentProfileId?: string;
-            /** @description Also let whoever can read the note's subject read the note. Off unless asked for; needs a subject */
+            /** Format: uuid */
+            labelId?: string;
+            /** @description Also let whoever can read the note's subject read the note. Off unless asked for; needs a subject, and share on the note: a brewery's note needs one of its owners */
             visibleToSubjectReaders?: boolean;
             scores?: components["schemas"]["TastingScores"];
             /**
@@ -5941,6 +5948,7 @@ export interface operations {
                 inventoryItemId?: string;
                 equipmentItemId?: string;
                 equipmentProfileId?: string;
+                labelId?: string;
                 /** @description Only notes about no object: about their owner */
                 standalone?: "true" | "false";
                 /** @description Only notes you own */
@@ -6027,6 +6035,15 @@ export interface operations {
             };
             /** @description Error */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -76,6 +76,72 @@ describe.skipIf(!connectionString)("notes everywhere on Postgres (TEST_DATABASE_
     });
   });
 
+  it("needs share to write a brewery's note shown to its subject's readers", async () => {
+    await withClient(async (client) => {
+      const ann = await user(client, 1);
+      const bob = await user(client, 2);
+      const brewery = await id(
+        client,
+        "INSERT INTO breweries (uri, name) VALUES ('https://b.test/b/1', 'Hops Co') RETURNING id",
+      );
+      await client.query(
+        "INSERT INTO memberships (brewery_id, user_id, role) VALUES ($1, $2, 'owner'), ($1, $3, 'brewer')",
+        [brewery, ann, bob],
+      );
+      const recipe = await id(
+        client,
+        "INSERT INTO recipes (uri, owner_brewery_id, name, beverage) VALUES ('https://b.test/r/1', $1, 'Pale', 'beer') RETURNING id",
+        [brewery],
+      );
+      const write = (n: number, owner: string, shown: boolean) =>
+        client.query(
+          `INSERT INTO notes (uri, ${owner}, body, recipe_id, visible_to_subject_readers) VALUES ('https://b.test/n/${n}', $1, 'Note', $2, $3)`,
+          [owner === "owner_user_id" ? bob : brewery, recipe, shown],
+        );
+      await asApp(client, bob, async () => {
+        await expect(write(1, "owner_brewery_id", true)).rejects.toEqual(
+          expect.objectContaining({ code: "42501" }),
+        );
+      });
+      await asApp(client, bob, async () => {
+        // The brewer's own note, and a brewery note that isn't shown, are fine.
+        await write(2, "owner_user_id", true);
+        await write(3, "owner_brewery_id", false);
+      });
+      await asApp(client, ann, async () => {
+        await write(4, "owner_brewery_id", true);
+      });
+    });
+  });
+
+  it("removes notes about a label with it", async () => {
+    await withClient(async (client) => {
+      const ann = await user(client, 1);
+      const recipe = await id(
+        client,
+        "INSERT INTO recipes (uri, owner_user_id, name, beverage) VALUES ('https://b.test/r/1', $1, 'Pale', 'beer') RETURNING id",
+        [ann],
+      );
+      const label = await id(
+        client,
+        "INSERT INTO labels (uri, owner_user_id, recipe_id, beverage, template, size) VALUES ('https://b.test/l/1', $1, $2, 'beer', 'classic', 'bottle_12oz') RETURNING id",
+        [ann, recipe],
+      );
+      await client.query(
+        "INSERT INTO notes (uri, owner_user_id, body, label_id, visible_to_subject_readers) VALUES ('https://b.test/n/1', $1, 'Note', $2, true)",
+        [ann, label],
+      );
+      await expect(
+        client.query(
+          "INSERT INTO notes (uri, owner_user_id, body, label_id, recipe_id) VALUES ('https://b.test/n/2', $1, 'Two', $2, $3)",
+          [ann, label, recipe],
+        ),
+      ).rejects.toEqual(expect.objectContaining({ code: "23514" }));
+      await client.query("DELETE FROM labels WHERE id = $1", [label]);
+      expect((await client.query("SELECT 1 FROM notes")).rowCount).toBe(0);
+    });
+  });
+
   it("removes a note's shares with it, also when its subject is deleted", async () => {
     await withClient(async (client) => {
       const ann = await user(client, 1);

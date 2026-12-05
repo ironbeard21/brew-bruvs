@@ -210,6 +210,7 @@ const subjects = {
   inventoryItemId: z.uuid().optional(),
   equipmentItemId: z.uuid().optional(),
   equipmentProfileId: z.uuid().optional(),
+  labelId: z.uuid().optional(),
 };
 const NOTE_SUBJECTS = Object.keys(subjects) as (keyof typeof subjects)[];
 
@@ -218,7 +219,7 @@ const subjectCount = (n: Partial<Record<keyof typeof subjects, string | undefine
 
 const visibleToSubjectReaders = z.boolean().openapi({
   description:
-    "Also let whoever can read the note's subject read the note. Off unless asked for; needs a subject",
+    "Also let whoever can read the note's subject read the note. Off unless asked for; needs a subject, and share on the note: a brewery's note needs one of its owners",
 });
 
 export const NoteInput = z
@@ -234,7 +235,7 @@ export const NoteInput = z
   })
   .refine((n) => subjectCount(n) <= 1, {
     message:
-      "a note is about at most one recipe, batch, inventory item, equipment item or equipment profile; with none, it is about its owner",
+      "a note is about at most one recipe, batch, inventory item, equipment item, equipment profile or label; with none, it is about its owner",
   })
   .refine((n) => !n.visibleToSubjectReaders || subjectCount(n) === 1, {
     message: "only a note about something can be shown to its readers",
@@ -246,7 +247,7 @@ export const NoteInput = z
   })
   .openapi("NoteInput", {
     description:
-      "A note about one object, or with no subject about its owner: you, or the brewery given in breweryId",
+      "A note about one object, or with no subject about its owner: you, or the brewery given in breweryId. A note about a brewery's batch goes in its batch log: it needs contribute on the batch, and the brewery can read it",
   });
 
 export const NotePatch = z
@@ -270,6 +271,7 @@ export const Note = z
     inventoryItemId: z.uuid().nullable(),
     equipmentItemId: z.uuid().nullable(),
     equipmentProfileId: z.uuid().nullable(),
+    labelId: z.uuid().nullable(),
     visibleToSubjectReaders: z.boolean(),
     scores: z
       .object({

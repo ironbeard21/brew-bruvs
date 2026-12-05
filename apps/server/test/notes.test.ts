@@ -27,7 +27,7 @@ const beer = { name: "House Pale", beverage: "beer", batchSizeL: 20, content };
 const ROLES = ["brewer", "member", "viewer"] as const;
 type Person = "owner" | (typeof ROLES)[number] | "outsider";
 
-/** Each subject type: its note field, how to make a brewery's one, and its path. */
+/** Each subject type: its note field and column, and its API path. */
 const SUBJECTS = {
   recipe: { field: "recipeId", column: "recipe_id", path: "recipes" },
   batch: { field: "batchId", column: "batch_id", path: "batches" },
@@ -38,8 +38,12 @@ const SUBJECTS = {
     column: "equipment_profile_id",
     path: "equipment-profiles",
   },
+  // No label routes yet (#138): labels are made and deleted straight in Postgres.
+  label: { field: "labelId", column: "label_id", path: null },
 } as const;
 type Kind = keyof typeof SUBJECTS;
+
+const status = async (r: Promise<{ status: number }>) => (await r).status;
 
 /** The admin owns the brewery "Hops Co"; brewer, member and viewer belong to it. */
 async function fixture(app: TestApp, sql: Client) {
@@ -82,6 +86,15 @@ async function fixture(app: TestApp, sql: Client) {
   );
   /** A new brewery-owned subject: every member can read it. */
   const subject = async (kind: Kind) => {
+    if (kind === "label") {
+      const { rows } = await sql.query<{ id: string }>(
+        `INSERT INTO labels (uri, owner_brewery_id, recipe_id, beverage, template, size)
+         VALUES ('https://brew.test/labels/' || uuidv7(), $1, $2, 'beer', 'classic', 'bottle_12oz')
+         RETURNING id`,
+        [brewery, recipeId],
+      );
+      return (rows[0] as { id: string }).id;
+    }
     const b = { breweryId: brewery };
     const body = {
       recipe: { ...beer, ...b },
@@ -90,7 +103,7 @@ async function fixture(app: TestApp, sql: Client) {
       equipment_item: { name: "Kettle", ...b },
       equipment_profile: { name: "Kettle", ...b },
     }[kind];
-    return made(await as("owner").post(`/api/${SUBJECTS[kind].path}`, body));
+    return made(await as("owner").post(`/api/${SUBJECTS[kind].path as string}`, body));
   };
   const ids = async (who: Person, query: string) => {
     const r = await as(who).get(`/api/notes${query}`);
@@ -113,17 +126,22 @@ async function fixture(app: TestApp, sql: Client) {
       await sql.query("ROLLBACK");
     }
   };
-  return { as, made, brewery, subject, ids, dbIds };
+  /** Deletes a subject as the brewery's owner. */
+  const drop = async (kind: Kind, on: string) => {
+    const { path } = SUBJECTS[kind];
+    if (path) return status(as("owner").del(`/api/${path}/${on}`));
+    await sql.query("DELETE FROM labels WHERE id = $1", [on]);
+    return 204;
+  };
+  return { as, made, brewery, subject, ids, dbIds, drop };
 }
-
-const status = async (r: Promise<{ status: number }>) => (await r).status;
 
 describe.skipIf(!TEST_DATABASE_URL)("notes everywhere on PostgreSQL", () => {
   it("handles notes about each kind of object for every brewery role", async () => {
     await withApp({}, async (app, sql) => {
-      const { as, made, brewery, subject, ids, dbIds } = await fixture(app, sql);
+      const { as, made, brewery, subject, ids, dbIds, drop } = await fixture(app, sql);
       for (const kind of Object.keys(SUBJECTS) as Kind[]) {
-        const { field, path } = SUBJECTS[kind];
+        const { field } = SUBJECTS[kind];
         const on = await subject(kind);
         const about = { [field]: on };
         const query = `?${field}=${on}`;
@@ -207,7 +225,7 @@ describe.skipIf(!TEST_DATABASE_URL)("notes everywhere on PostgreSQL", () => {
         expect(await status(as("viewer").get(`/api/notes/${shown}`))).toBe(inLog ? 200 : 404);
 
         // Deleting the subject deletes its notes, whoever wrote them.
-        expect(await status(as("owner").del(`/api/${path}/${on}`))).toBe(204);
+        expect(await drop(kind, on)).toBe(204);
         for (const id of [privateNote, shown, brewerys]) {
           expect(await status(as("owner").get(`/api/notes/${id}`))).toBe(404);
         }
@@ -250,6 +268,34 @@ describe.skipIf(!TEST_DATABASE_URL)("notes everywhere on PostgreSQL", () => {
       expect(await status(as("outsider").get(`/api/notes/${ours}`))).toBe(404);
       expect(await status(as("outsider").get(`/api/notes?breweryId=${brewery}`))).toBe(404);
       expect(await status(as("owner").del(`/api/notes/${ours}`))).toBe(204);
+    });
+  });
+
+  it("needs share on a brewery's note to show it to subject readers, also when writing it", async () => {
+    await withApp({}, async (app, sql) => {
+      const { as, brewery, subject } = await fixture(app, sql);
+      const recipe = await subject("recipe");
+      const shown = { body: "Shown", recipeId: recipe, visibleToSubjectReaders: true };
+      // A brewer can write the brewery's notes but not share them, so not show one either.
+      const brewers = await as("brewer").post("/api/notes", { ...shown, breweryId: brewery });
+      expect(brewers.status).toBe(403);
+      expect(brewers.json.error?.code).toBe("forbidden");
+      expect(
+        await status(
+          as("brewer").post("/api/notes", {
+            ...shown,
+            visibleToSubjectReaders: false,
+            breweryId: brewery,
+          }),
+        ),
+      ).toBe(201);
+      // The brewery's owner can; and anyone's own note stays their choice.
+      expect(await status(as("owner").post("/api/notes", { ...shown, breweryId: brewery }))).toBe(
+        201,
+      );
+      for (const who of ["brewer", "member", "viewer"] as const) {
+        expect(await status(as(who).post("/api/notes", shown)), who).toBe(201);
+      }
     });
   });
 
