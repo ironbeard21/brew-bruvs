@@ -4297,254 +4297,427 @@
         },
         "required": ["id", "verb", "at", "actor", "object", "batch", "status", "name"]
       },
-      "BackupStatus": {
-        "type": "object",
-        "properties": {
-          "keySetVersion": {
-            "type": "integer",
-            "description": "How many keys the user has had; 0 before set-up"
-          },
-          "currentKey": {
-            "type": ["object", "null"],
-            "properties": {
-              "keyId": {
-                "type": "string"
-              },
-              "publicKey": {
-                "type": "string"
-              },
-              "createdAt": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "passphraseBundleStored": {
-                "type": "boolean"
-              }
-            },
-            "required": ["keyId", "publicKey", "createdAt", "passphraseBundleStored"]
-          },
-          "keys": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "keyId": {
-                  "type": "string"
-                },
-                "publicKey": {
-                  "type": "string"
-                },
-                "createdAt": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "retiredAt": {
-                  "type": ["string", "null"],
-                  "format": "date-time"
-                }
-              },
-              "required": ["keyId", "publicKey", "createdAt", "retiredAt"]
-            }
-          },
-          "acknowledgement": {
-            "type": ["object", "null"],
-            "properties": {
-              "textVersion": {
-                "type": "integer"
-              },
-              "at": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": ["textVersion", "at"],
-            "description": "The latest recovery acknowledgement"
-          },
-          "acknowledgementTextVersion": {
-            "type": "integer",
-            "description": "The wording version this server asks the user to acknowledge"
-          },
-          "ready": {
-            "type": "boolean",
-            "description": "True once there is a key and the current wording was acknowledged after it was made; backups are refused until then"
-          },
-          "formatVersion": {
-            "type": "integer",
-            "description": "The archive format version this server writes"
-          }
-        },
-        "required": [
-          "keySetVersion",
-          "currentKey",
-          "keys",
-          "acknowledgement",
-          "acknowledgementTextVersion",
-          "ready",
-          "formatVersion"
-        ]
-      },
-      "BackupKeyInput": {
-        "type": "object",
-        "properties": {
-          "publicKey": {
-            "type": "string",
-            "pattern": "^age1[02-9ac-hj-np-z]{58}$",
-            "description": "The age X25519 recipient the server encrypts archives to"
-          },
-          "keyId": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9._-]{1,64}$",
-            "description": "The app's id for this key, written into each archive's manifest"
-          },
-          "keySetVersion": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "The key set's version with this key added: 1 at set-up, then one more per rotation. Refused if it isn't the next one"
-          },
-          "passphraseBundle": {
-            "type": ["string", "null"],
-            "minLength": 1,
-            "maxLength": 65536,
-            "description": "Omit or null to decline keeping it on the server",
-            "example": "-----BEGIN AGE ENCRYPTED FILE-----\n…\n-----END AGE ENCRYPTED FILE-----\n"
-          }
-        },
-        "required": ["publicKey", "keyId", "keySetVersion"],
-        "additionalProperties": false
-      },
-      "StoredPassphraseBundle": {
-        "type": "object",
-        "properties": {
-          "keyId": {
-            "type": "string"
-          },
-          "passphraseBundle": {
-            "type": "string"
-          }
-        },
-        "required": ["keyId", "passphraseBundle"]
-      },
-      "PassphraseBundleInput": {
-        "type": "object",
-        "properties": {
-          "passphraseBundle": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 65536,
-            "description": "The whole key set as an age identity file, encrypted with the user's passphrase (age scrypt, work factor 19 or more), ASCII-armored",
-            "example": "-----BEGIN AGE ENCRYPTED FILE-----\n…\n-----END AGE ENCRYPTED FILE-----\n"
-          }
-        },
-        "required": ["passphraseBundle"],
-        "additionalProperties": false
-      },
-      "BackupAcknowledgement": {
-        "type": "object",
-        "properties": {
-          "textVersion": {
-            "type": "integer"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": ["textVersion", "at"]
-      },
-      "BackupAcknowledgementInput": {
-        "type": "object",
-        "properties": {
-          "textVersion": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "The wording version the user ticked; must be the server's current one"
-          },
-          "keySetVersion": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "The key set version whose recovery material the user saved; refused if another device has rotated since"
-          }
-        },
-        "required": ["textVersion", "keySetVersion"],
-        "additionalProperties": false
-      },
-      "BackupRunPage": {
+      "LabelPage": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BackupRun"
+              "$ref": "#/components/schemas/Label"
             }
           },
           "nextOffset": {
-            "type": ["integer", "null"]
+            "type": ["integer", "null"],
+            "minimum": 0
           }
         },
         "required": ["items", "nextOffset"]
       },
-      "BackupRun": {
+      "Label": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
           },
-          "target": {
+          "uri": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["user", "brewery"]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": ["type", "id"]
+          },
+          "visibility": {
             "type": "string",
-            "enum": ["device", "icloud_drive", "google_drive", "dropbox", "onedrive"]
+            "enum": ["private", "unlisted", "server", "public"],
+            "description": "private: owner, brewery and shares only. unlisted: anyone with the link, never listed. server: every signed-in user here. public: anyone."
           },
-          "state": {
+          "beverage": {
             "type": "string",
-            "enum": ["running", "succeeded", "failed"]
+            "enum": ["beer", "mead", "wine", "cider"]
           },
-          "sizeBytes": {
-            "type": ["integer", "null"]
-          },
-          "error": {
-            "type": ["string", "null"]
-          },
-          "startedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "finishedAt": {
+          "batchId": {
             "type": ["string", "null"],
-            "format": "date-time"
+            "format": "uuid"
+          },
+          "recipeId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "template": {
+            "type": "string",
+            "enum": ["classic-crest", "modern-band", "cellar-reserve", "orchard-badge"]
+          },
+          "size": {
+            "type": "string",
+            "enum": ["bottle-12oz", "can-16oz", "bomber-22oz", "wine-750ml"]
+          },
+          "fields": {
+            "$ref": "#/components/schemas/LabelFields"
+          },
+          "imageIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "credit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Credit"
+              },
+              {
+                "description": "The imported recipe's credit, carried onto the label; can never be removed"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
           }
         },
-        "required": ["id", "target", "state", "sizeBytes", "error", "startedAt", "finishedAt"]
+        "required": [
+          "id",
+          "uri",
+          "owner",
+          "visibility",
+          "beverage",
+          "batchId",
+          "recipeId",
+          "template",
+          "size",
+          "fields",
+          "imageIds",
+          "credit",
+          "createdAt",
+          "updatedAt"
+        ]
       },
-      "BackupRestoreResult": {
+      "LabelFields": {
         "type": "object",
         "properties": {
-          "formatVersion": {
-            "type": "integer"
+          "colorMode": {
+            "type": "string",
+            "enum": ["theme", "custom"]
           },
-          "restored": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "description": "Objects restored, by type (as in the manifest's counts)"
+          "customPalette": {
+            "$ref": "#/components/schemas/LabelPalette"
           },
-          "skipped": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "description": "Objects left out because what they belong to isn't in the archive"
+          "title": {
+            "type": "string",
+            "maxLength": 120
           },
-          "breweries": {
+          "subtitle": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "producer": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "packagedDate": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "volumeLabel": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "tastingNotes": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "og": {
+            "type": ["number", "null"],
+            "minimum": 0.9,
+            "maximum": 1.3,
+            "description": "Specific gravity"
+          },
+          "fg": {
+            "type": ["number", "null"],
+            "minimum": 0.9,
+            "maximum": 1.3,
+            "description": "Specific gravity"
+          },
+          "abvPct": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 30
+          },
+          "ibu": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 300
+          },
+          "colorSrm": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "SRM; the app shows EBC in metric"
+          }
+        }
+      },
+      "LabelPalette": {
+        "type": ["object", "null"],
+        "properties": {
+          "background": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "surface": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "border": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "accentText": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "text": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "textMuted": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        },
+        "required": [
+          "background",
+          "surface",
+          "border",
+          "accent",
+          "accentText",
+          "text",
+          "textMuted"
+        ],
+        "additionalProperties": false
+      },
+      "LabelInput": {
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recipeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "breweryId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Make it a brewery's label"
+          },
+          "template": {
+            "type": "string",
+            "enum": ["classic-crest", "modern-band", "cellar-reserve", "orchard-badge"]
+          },
+          "size": {
+            "type": "string",
+            "enum": ["bottle-12oz", "can-16oz", "bomber-22oz", "wine-750ml"]
+          },
+          "fields": {
+            "$ref": "#/components/schemas/LabelFieldsInput"
+          },
+          "imageIds": {
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             },
-            "description": "New breweries made for the archive's, with you as Owner"
+            "maxItems": 8,
+            "description": "Uploads shown on the label. Only an image's owner can attach it."
           }
         },
-        "required": ["formatVersion", "restored", "skipped", "breweries"]
+        "required": ["template", "size"],
+        "additionalProperties": false
+      },
+      "LabelFieldsInput": {
+        "type": "object",
+        "properties": {
+          "colorMode": {
+            "type": "string",
+            "enum": ["theme", "custom"]
+          },
+          "customPalette": {
+            "$ref": "#/components/schemas/LabelPalette"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "subtitle": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "producer": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "packagedDate": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "volumeLabel": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "tastingNotes": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "og": {
+            "type": ["number", "null"],
+            "minimum": 0.9,
+            "maximum": 1.3,
+            "description": "Specific gravity"
+          },
+          "fg": {
+            "type": ["number", "null"],
+            "minimum": 0.9,
+            "maximum": 1.3,
+            "description": "Specific gravity"
+          },
+          "abvPct": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 30
+          },
+          "ibu": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 300
+          },
+          "colorSrm": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "SRM; the app shows EBC in metric"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Text, colours and stat overrides. On edit, the keys sent replace those keys only; credit can't be sent."
+      },
+      "LabelDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Label"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "can": {
+                "$ref": "#/components/schemas/AllowedActions"
+              }
+            },
+            "required": ["can"]
+          }
+        ]
+      },
+      "LabelPatch": {
+        "type": "object",
+        "properties": {
+          "template": {
+            "type": "string",
+            "enum": ["classic-crest", "modern-band", "cellar-reserve", "orchard-badge"]
+          },
+          "size": {
+            "type": "string",
+            "enum": ["bottle-12oz", "can-16oz", "bomber-22oz", "wine-750ml"]
+          },
+          "fields": {
+            "$ref": "#/components/schemas/LabelFieldsInput"
+          },
+          "imageIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 8,
+            "description": "Uploads shown on the label. Only an image's owner can attach it."
+          }
+        },
+        "additionalProperties": false
+      },
+      "UploadPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Upload"
+            }
+          },
+          "nextOffset": {
+            "type": ["integer", "null"],
+            "minimum": 0
+          }
+        },
+        "required": ["items", "nextOffset"]
+      },
+      "Upload": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["user", "brewery"]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": ["type", "id"]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": ["image/png", "image/jpeg", "image/webp"]
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where to fetch the image itself"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "owner", "contentType", "sizeBytes", "sha256", "url", "createdAt"]
       }
     },
     "parameters": {}
@@ -14013,6 +14186,341 @@
         }
       }
     },
+    "/api/labels/{id}/visibility": {
+      "put": {
+        "tags": ["labels"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "setLabelVisibility",
+        "summary": "Who can see it: private, unlisted (by link), server, or public",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisibilityInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisibilityResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/labels/{id}/shares": {
+      "get": {
+        "tags": ["labels"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "listLabelShares",
+        "summary": "People and breweries it is shared with",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shares",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Share"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["labels"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "shareLabel",
+        "summary": "Share with a user (by email) or a brewery; sharing again changes the level",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Shared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Share"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/labels/{id}/shares/{shareId}": {
+      "delete": {
+        "tags": ["labels"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "unshareLabel",
+        "summary": "Stop sharing",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "shareId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/breweries/{id}/activity": {
       "get": {
         "tags": ["breweries"],
@@ -14103,9 +14611,9 @@
         }
       }
     },
-    "/api/backups": {
+    "/api/labels": {
       "get": {
-        "tags": ["backups"],
+        "tags": ["labels"],
         "security": [
           {
             "bearerAuth": []
@@ -14114,73 +14622,66 @@
             "sessionCookie": []
           }
         ],
-        "operationId": "getBackupStatus",
-        "summary": "Your backup keys, acknowledgement and whether backups can run",
+        "operationId": "listLabels",
+        "summary": "Labels you own, your breweries' and those shared with you",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "batchId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "recipeId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "breweryId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Backup status",
+            "description": "Labels",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BackupStatus"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/backups/keys": {
-      "post": {
-        "tags": ["backups"],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "operationId": "addBackupKey",
-        "summary": "Set up backups, or rotate: adds a key and retires the current one",
-        "description": "The app makes the age identity on the device and sends only its public key. Earlier keys stay in the key set. After this, the acknowledgement is needed again.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BackupKeyInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Key added",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BackupStatus"
+                  "$ref": "#/components/schemas/LabelPage"
                 }
               }
             }
@@ -14204,33 +14705,11 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
           }
         }
-      }
-    },
-    "/api/backups/passphrase-bundle": {
-      "get": {
-        "tags": ["backups"],
+      },
+      "post": {
+        "tags": ["labels"],
         "security": [
           {
             "bearerAuth": []
@@ -14239,15 +14718,35 @@
             "sessionCookie": []
           }
         ],
-        "operationId": "getPassphraseBundle",
-        "summary": "The passphrase bundle the server keeps for you, to restore on a new device",
+        "operationId": "createLabel",
+        "summary": "Make a label for a batch or recipe; stats you leave out are filled in",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelInput"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {
-            "description": "Passphrase bundle",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StoredPassphraseBundle"
+                  "$ref": "#/components/schemas/Label"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -14281,330 +14780,13 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": ["backups"],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "operationId": "setPassphraseBundle",
-        "summary": "Keep (or replace, after a new passphrase) the passphrase bundle on the server",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PassphraseBundleInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Stored"
-          },
-          "400": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": ["backups"],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "operationId": "deletePassphraseBundle",
-        "summary": "Stop keeping the passphrase bundle on the server",
-        "responses": {
-          "204": {
-            "description": "Removed"
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
           }
         }
       }
     },
-    "/api/backups/acknowledgements": {
-      "post": {
-        "tags": ["backups"],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "operationId": "acknowledgeBackupRecovery",
-        "summary": "Record that you ticked ADR-0012's recovery acknowledgement",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BackupAcknowledgementInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Recorded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BackupAcknowledgement"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/backups/archive": {
-      "post": {
-        "tags": ["backups"],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "operationId": "createBackupArchive",
-        "summary": "Back up now: download your archive, encrypted to your current key",
-        "description": "A zip of your data (format in ADR-0012) encrypted with age; only your recovery file or passphrase bundle opens it. Refused (422) if the archive would be larger than a restore accepts; the run records why.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": ["device", "icloud_drive"],
-              "default": "device",
-              "description": "Where the app will save it, for the run history"
-            },
-            "required": false,
-            "description": "Where the app will save it, for the run history",
-            "name": "target",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "brew-bruvs-backup-<date>-<run id>.zip.age",
-            "headers": {
-              "X-Backup-Run-Id": {
-                "schema": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The run this backup recorded"
-                },
-                "required": true,
-                "description": "The run this backup recorded"
-              }
-            },
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/backups/runs": {
+    "/api/labels/{id}": {
       "get": {
-        "tags": ["backups"],
+        "tags": ["labels"],
         "security": [
           {
             "bearerAuth": []
@@ -14613,87 +14795,8 @@
             "sessionCookie": []
           }
         ],
-        "operationId": "listBackupRuns",
-        "summary": "Your backup history, newest first",
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20
-            },
-            "required": false,
-            "name": "limit",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": ["integer", "null"],
-              "minimum": 0,
-              "default": 0
-            },
-            "required": false,
-            "name": "offset",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Backup runs",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BackupRunPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/backups/runs/{id}": {
-      "get": {
-        "tags": ["backups"],
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          }
-        ],
-        "operationId": "getBackupRun",
+        "operationId": "getLabel",
+        "summary": "Read a label",
         "parameters": [
           {
             "schema": {
@@ -14707,11 +14810,87 @@
         ],
         "responses": {
           "200": {
-            "description": "Backup run",
+            "description": "Label",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BackupRun"
+                  "$ref": "#/components/schemas/LabelDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["labels"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "updateLabel",
+        "summary": "Edit a label; its credit can't be changed",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Label"
                 }
               }
             }
@@ -14757,11 +14936,9 @@
             }
           }
         }
-      }
-    },
-    "/api/backups/restore": {
-      "post": {
-        "tags": ["backups"],
+      },
+      "delete": {
+        "tags": ["labels"],
         "security": [
           {
             "bearerAuth": []
@@ -14770,13 +14947,203 @@
             "sessionCookie": []
           }
         ],
-        "operationId": "restoreBackup",
-        "summary": "Restore a decrypted backup into your account",
-        "description": "Send the zip, already decrypted on your device (the server can't decrypt it). Everything comes back as new private objects with new ids; nothing you have is changed. Breweries in it come back as new breweries with you as Owner. Every earlier format version is accepted.",
+        "operationId": "deleteLabel",
+        "summary": "Delete a label",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/uploads": {
+      "get": {
+        "tags": ["uploads"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "listUploads",
+        "summary": "Your images, or a brewery's you belong to",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "breweryId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Images",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["uploads"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "uploadImage",
+        "summary": "Upload a PNG, JPEG or WebP image (at most 5 MB); its metadata is removed",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Make it a brewery's image"
+            },
+            "required": false,
+            "description": "Make it a brewery's image",
+            "name": "breweryId",
+            "in": "query"
+          }
+        ],
         "requestBody": {
           "required": true,
+          "description": "The image file. Its type is read from its contents, not this header.",
           "content": {
-            "application/zip": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/octet-stream": {
               "schema": {
                 "type": "string",
                 "format": "binary"
@@ -14785,12 +15152,12 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Restored",
+          "201": {
+            "description": "Uploaded",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BackupRestoreResult"
+                  "$ref": "#/components/schemas/Upload"
                 }
               }
             }
@@ -14825,7 +15192,7 @@
               }
             }
           },
-          "409": {
+          "404": {
             "description": "Error",
             "content": {
               "application/json": {
@@ -14854,8 +15221,46 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/uploads/{id}": {
+      "get": {
+        "tags": ["uploads"],
+        "security": [
+          {
+            "bearerAuth": []
           },
-          "429": {
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "getUpload",
+        "summary": "An image's details",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            }
+          },
+          "400": {
             "description": "Error",
             "content": {
               "application/json": {
@@ -14865,7 +15270,157 @@
               }
             }
           },
-          "503": {
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["uploads"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "deleteUpload",
+        "summary": "Delete an image that no label shows",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/uploads/{id}/content": {
+      "get": {
+        "tags": ["uploads"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "getUploadContent",
+        "summary": "The image: for its owner, its brewery, and anyone who can read a label showing it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Error",
             "content": {
               "application/json": {

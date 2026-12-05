@@ -2498,6 +2498,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labels/{id}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Who can see it: private, unlisted (by link), server, or public */
+        put: operations["setLabelVisibility"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels/{id}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People and breweries it is shared with */
+        get: operations["listLabelShares"];
+        put?: never;
+        /** Share with a user (by email) or a brewery; sharing again changes the level */
+        post: operations["shareLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels/{id}/shares/{shareId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop sharing */
+        delete: operations["unshareLabel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/breweries/{id}/activity": {
         parameters: {
             query?: never;
@@ -2515,146 +2567,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/backups": {
+    "/api/labels": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Your backup keys, acknowledgement and whether backups can run */
-        get: operations["getBackupStatus"];
+        /** Labels you own, your breweries' and those shared with you */
+        get: operations["listLabels"];
+        put?: never;
+        /** Make a label for a batch or recipe; stats you leave out are filled in */
+        post: operations["createLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a label */
+        get: operations["getLabel"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a label */
+        delete: operations["deleteLabel"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Edit a label; its credit can't be changed */
+        patch: operations["updateLabel"];
         trace?: never;
     };
-    "/api/backups/keys": {
+    "/api/uploads": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Your images, or a brewery's you belong to */
+        get: operations["listUploads"];
         put?: never;
-        /**
-         * Set up backups, or rotate: adds a key and retires the current one
-         * @description The app makes the age identity on the device and sends only its public key. Earlier keys stay in the key set. After this, the acknowledgement is needed again.
-         */
-        post: operations["addBackupKey"];
+        /** Upload a PNG, JPEG or WebP image (at most 5 MB); its metadata is removed */
+        post: operations["uploadImage"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/backups/passphrase-bundle": {
+    "/api/uploads/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The passphrase bundle the server keeps for you, to restore on a new device */
-        get: operations["getPassphraseBundle"];
-        /** Keep (or replace, after a new passphrase) the passphrase bundle on the server */
-        put: operations["setPassphraseBundle"];
-        post?: never;
-        /** Stop keeping the passphrase bundle on the server */
-        delete: operations["deletePassphraseBundle"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/backups/acknowledgements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Record that you ticked ADR-0012's recovery acknowledgement */
-        post: operations["acknowledgeBackupRecovery"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/backups/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Back up now: download your archive, encrypted to your current key
-         * @description A zip of your data (format in ADR-0012) encrypted with age; only your recovery file or passphrase bundle opens it. Refused (422) if the archive would be larger than a restore accepts; the run records why.
-         */
-        post: operations["createBackupArchive"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/backups/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Your backup history, newest first */
-        get: operations["listBackupRuns"];
+        /** An image's details */
+        get: operations["getUpload"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete an image that no label shows */
+        delete: operations["deleteUpload"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/backups/runs/{id}": {
+    "/api/uploads/{id}/content": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getBackupRun"];
+        /** The image: for its owner, its brewery, and anyone who can read a label showing it */
+        get: operations["getUploadContent"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/backups/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Restore a decrypted backup into your account
-         * @description Send the zip, already decrypted on your device (the server can't decrypt it). Everything comes back as new private objects with new ids; nothing you have is changed. Breweries in it come back as new breweries with you as Owner. Every earlier format version is accepted.
-         */
-        post: operations["restoreBackup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4013,106 +4009,141 @@ export interface components {
             /** @description The item's or member's name */
             name: string | null;
         };
-        BackupStatus: {
-            /** @description How many keys the user has had; 0 before set-up */
-            keySetVersion: number;
-            currentKey: {
-                keyId: string;
-                publicKey: string;
-                /** Format: date-time */
-                createdAt: string;
-                passphraseBundleStored: boolean;
-            } | null;
-            keys: {
-                keyId: string;
-                publicKey: string;
-                /** Format: date-time */
-                createdAt: string;
-                /** Format: date-time */
-                retiredAt: string | null;
-            }[];
-            /** @description The latest recovery acknowledgement */
-            acknowledgement: {
-                textVersion: number;
-                /** Format: date-time */
-                at: string;
-            } | null;
-            /** @description The wording version this server asks the user to acknowledge */
-            acknowledgementTextVersion: number;
-            /** @description True once there is a key and the current wording was acknowledged after it was made; backups are refused until then */
-            ready: boolean;
-            /** @description The archive format version this server writes */
-            formatVersion: number;
-        };
-        BackupKeyInput: {
-            /** @description The age X25519 recipient the server encrypts archives to */
-            publicKey: string;
-            /** @description The app's id for this key, written into each archive's manifest */
-            keyId: string;
-            /** @description The key set's version with this key added: 1 at set-up, then one more per rotation. Refused if it isn't the next one */
-            keySetVersion: number;
-            /**
-             * @description Omit or null to decline keeping it on the server
-             * @example -----BEGIN AGE ENCRYPTED FILE-----
-             *     …
-             *     -----END AGE ENCRYPTED FILE-----
-             */
-            passphraseBundle?: string | null;
-        };
-        StoredPassphraseBundle: {
-            keyId: string;
-            passphraseBundle: string;
-        };
-        PassphraseBundleInput: {
-            /**
-             * @description The whole key set as an age identity file, encrypted with the user's passphrase (age scrypt, work factor 19 or more), ASCII-armored
-             * @example -----BEGIN AGE ENCRYPTED FILE-----
-             *     …
-             *     -----END AGE ENCRYPTED FILE-----
-             */
-            passphraseBundle: string;
-        };
-        BackupAcknowledgement: {
-            textVersion: number;
-            /** Format: date-time */
-            at: string;
-        };
-        BackupAcknowledgementInput: {
-            /** @description The wording version the user ticked; must be the server's current one */
-            textVersion: number;
-            /** @description The key set version whose recovery material the user saved; refused if another device has rotated since */
-            keySetVersion: number;
-        };
-        BackupRunPage: {
-            items: components["schemas"]["BackupRun"][];
+        LabelPage: {
+            items: components["schemas"]["Label"][];
             nextOffset: number | null;
         };
-        BackupRun: {
+        Label: {
             /** Format: uuid */
             id: string;
+            uri: string;
+            owner: {
+                /** @enum {string} */
+                type: "user" | "brewery";
+                /** Format: uuid */
+                id: string;
+            };
+            /**
+             * @description private: owner, brewery and shares only. unlisted: anyone with the link, never listed. server: every signed-in user here. public: anyone.
+             * @enum {string}
+             */
+            visibility: "private" | "unlisted" | "server" | "public";
             /** @enum {string} */
-            target: "device" | "icloud_drive" | "google_drive" | "dropbox" | "onedrive";
+            beverage: "beer" | "mead" | "wine" | "cider";
+            /** Format: uuid */
+            batchId: string | null;
+            /** Format: uuid */
+            recipeId: string | null;
             /** @enum {string} */
-            state: "running" | "succeeded" | "failed";
-            sizeBytes: number | null;
-            error: string | null;
-            /** Format: date-time */
-            startedAt: string;
-            /** Format: date-time */
-            finishedAt: string | null;
+            template: "classic-crest" | "modern-band" | "cellar-reserve" | "orchard-badge";
+            /** @enum {string} */
+            size: "bottle-12oz" | "can-16oz" | "bomber-22oz" | "wine-750ml";
+            fields: components["schemas"]["LabelFields"];
+            imageIds: string[];
+            credit: components["schemas"]["Credit"] & unknown;
+            createdAt: string;
+            updatedAt: string;
         };
-        BackupRestoreResult: {
-            formatVersion: number;
-            /** @description Objects restored, by type (as in the manifest's counts) */
-            restored: {
-                [key: string]: number;
+        LabelFields: {
+            /** @enum {string} */
+            colorMode?: "theme" | "custom";
+            customPalette?: components["schemas"]["LabelPalette"];
+            title?: string;
+            subtitle?: string;
+            producer?: string;
+            /** Format: date */
+            packagedDate?: string | null;
+            volumeLabel?: string;
+            tastingNotes?: string;
+            /** @description Specific gravity */
+            og?: number | null;
+            /** @description Specific gravity */
+            fg?: number | null;
+            abvPct?: number | null;
+            ibu?: number | null;
+            /** @description SRM; the app shows EBC in metric */
+            colorSrm?: number | null;
+        };
+        LabelPalette: {
+            background: string;
+            surface: string;
+            border: string;
+            accent: string;
+            accentText: string;
+            text: string;
+            textMuted: string;
+        } | null;
+        LabelInput: {
+            /** Format: uuid */
+            batchId?: string;
+            /** Format: uuid */
+            recipeId?: string;
+            /**
+             * Format: uuid
+             * @description Make it a brewery's label
+             */
+            breweryId?: string;
+            /** @enum {string} */
+            template: "classic-crest" | "modern-band" | "cellar-reserve" | "orchard-badge";
+            /** @enum {string} */
+            size: "bottle-12oz" | "can-16oz" | "bomber-22oz" | "wine-750ml";
+            fields?: components["schemas"]["LabelFieldsInput"];
+            /** @description Uploads shown on the label. Only an image's owner can attach it. */
+            imageIds?: string[];
+        };
+        /** @description Text, colours and stat overrides. On edit, the keys sent replace those keys only; credit can't be sent. */
+        LabelFieldsInput: {
+            /** @enum {string} */
+            colorMode?: "theme" | "custom";
+            customPalette?: components["schemas"]["LabelPalette"];
+            title?: string;
+            subtitle?: string;
+            producer?: string;
+            /** Format: date */
+            packagedDate?: string | null;
+            volumeLabel?: string;
+            tastingNotes?: string;
+            /** @description Specific gravity */
+            og?: number | null;
+            /** @description Specific gravity */
+            fg?: number | null;
+            abvPct?: number | null;
+            ibu?: number | null;
+            /** @description SRM; the app shows EBC in metric */
+            colorSrm?: number | null;
+        };
+        LabelDetail: components["schemas"]["Label"] & {
+            can: components["schemas"]["AllowedActions"];
+        };
+        LabelPatch: {
+            /** @enum {string} */
+            template?: "classic-crest" | "modern-band" | "cellar-reserve" | "orchard-badge";
+            /** @enum {string} */
+            size?: "bottle-12oz" | "can-16oz" | "bomber-22oz" | "wine-750ml";
+            fields?: components["schemas"]["LabelFieldsInput"];
+            /** @description Uploads shown on the label. Only an image's owner can attach it. */
+            imageIds?: string[];
+        };
+        UploadPage: {
+            items: components["schemas"]["Upload"][];
+            nextOffset: number | null;
+        };
+        Upload: {
+            /** Format: uuid */
+            id: string;
+            owner: {
+                /** @enum {string} */
+                type: "user" | "brewery";
+                /** Format: uuid */
+                id: string;
             };
-            /** @description Objects left out because what they belong to isn't in the archive */
-            skipped: {
-                [key: string]: number;
-            };
-            /** @description New breweries made for the archive's, with you as Owner */
-            breweries: string[];
+            /** @enum {string} */
+            contentType: "image/png" | "image/jpeg" | "image/webp";
+            sizeBytes: number;
+            sha256: string;
+            /** @description Where to fetch the image itself */
+            url: string;
+            createdAt: string;
         };
     };
     responses: never;
@@ -10020,6 +10051,245 @@ export interface operations {
             };
         };
     };
+    setLabelVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibilityInput"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisibilityResult"];
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLabelShares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shares */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Share"][];
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    shareLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareInput"];
+            };
+        };
+        responses: {
+            /** @description Shared */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Share"];
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unshareLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                shareId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getBreweryActivity: {
         parameters: {
             query?: {
@@ -10072,64 +10342,28 @@ export interface operations {
             };
         };
     };
-    getBackupStatus: {
+    listLabels: {
         parameters: {
-            query?: never;
+            query?: {
+                batchId?: string;
+                recipeId?: string;
+                breweryId?: string;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Backup status */
+            /** @description Labels */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BackupStatus"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    addBackupKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BackupKeyInput"];
-            };
-        };
-        responses: {
-            /** @description Key added */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackupStatus"];
+                    "application/json": components["schemas"]["LabelPage"];
                 };
             };
             /** @description Error */
@@ -10150,42 +10384,37 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
         };
     };
-    getPassphraseBundle: {
+    createLabel: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelInput"];
+            };
+        };
         responses: {
-            /** @description Passphrase bundle */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StoredPassphraseBundle"];
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Error */
@@ -10215,310 +10444,9 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
         };
     };
-    setPassphraseBundle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PassphraseBundleInput"];
-            };
-        };
-        responses: {
-            /** @description Stored */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    deletePassphraseBundle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    acknowledgeBackupRecovery: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BackupAcknowledgementInput"];
-            };
-        };
-        responses: {
-            /** @description Recorded */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackupAcknowledgement"];
-                };
-            };
-            /** @description Error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    createBackupArchive: {
-        parameters: {
-            query?: {
-                /** @description Where the app will save it, for the run history */
-                target?: "device" | "icloud_drive";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description brew-bruvs-backup-<date>-<run id>.zip.age */
-            200: {
-                headers: {
-                    /** @description The run this backup recorded */
-                    "X-Backup-Run-Id": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
-                };
-            };
-            /** @description Error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    listBackupRuns: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Backup runs */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackupRunPage"];
-                };
-            };
-            /** @description Error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    getBackupRun: {
+    getLabel: {
         parameters: {
             query?: never;
             header?: never;
@@ -10529,13 +10457,122 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Backup run */
+            /** @description Label */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BackupRun"];
+                    "application/json": components["schemas"]["LabelDetail"];
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
                 };
             };
             /** @description Error */
@@ -10576,26 +10613,84 @@ export interface operations {
             };
         };
     };
-    restoreBackup: {
+    listUploads: {
         parameters: {
-            query?: never;
+            query?: {
+                breweryId?: string;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/zip": string;
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Restored */
+            /** @description Images */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BackupRestoreResult"];
+                    "application/json": components["schemas"]["UploadPage"];
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    uploadImage: {
+        parameters: {
+            query?: {
+                /** @description Make it a brewery's image */
+                breweryId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The image file. Its type is read from its contents, not this header. */
+        requestBody: {
+            content: {
+                "image/png": string;
+                "image/jpeg": string;
+                "image/webp": string;
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Uploaded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
                 };
             };
             /** @description Error */
@@ -10626,7 +10721,7 @@ export interface operations {
                 };
             };
             /** @description Error */
-            409: {
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10652,8 +10747,30 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
             /** @description Error */
-            429: {
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10662,7 +10779,114 @@ export interface operations {
                 };
             };
             /** @description Error */
-            503: {
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getUploadContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

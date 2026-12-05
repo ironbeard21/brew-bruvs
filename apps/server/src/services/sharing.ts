@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Visibility and shares for batches, notes, inventory, equipment and equipment profiles: the same
+// Visibility and shares for batches, notes, inventory, equipment, equipment profiles and labels: the same
 // rules recipes have (recipes keep their own, which add the import-credit checks).
 import { type Db, schema } from "@brew-bruvs/db";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -11,8 +11,7 @@ import { ownedRow, type ShareableType, signedIn } from "./access.ts";
 
 const { shares, users, breweries } = schema;
 
-// Labels get their share routes with the label routes (R11-09).
-export type SharedType = Exclude<ShareableType, "recipe" | "label">;
+export type SharedType = Exclude<ShareableType, "recipe">;
 
 function viewShare(
   share: typeof shares.$inferSelect,
