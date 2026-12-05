@@ -7,13 +7,13 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type Db, schema } from "@brew-bruvs/db";
-import { desc, eq, sql } from "drizzle-orm";
-import { ApiError } from "../errors.ts";
+import { desc, eq } from "drizzle-orm";
+import { ApiError, pgCode } from "../errors.ts";
 import { can, type User } from "../permissions.ts";
 import { newId, newOwner, ownedBy, ownerOf, signedIn } from "./access.ts";
 import { cleanImage, EXTENSIONS, type ImageType, MAX_UPLOAD_BYTES } from "./images.ts";
 
-const { uploads, labels } = schema;
+const { uploads } = schema;
 type UploadRow = typeof uploads.$inferSelect;
 
 function view(row: UploadRow) {
@@ -132,18 +132,18 @@ export function createUploadService(db: Db, { dir }: { dir: string }) {
         if (!mayManage(user, row)) {
           throw new ApiError(403, "forbidden", "Only its owner can delete this image");
         }
-        const [used] = await tx
-          .select({ id: labels.id })
-          .from(labels)
-          .where(sql`${id}::uuid = ANY (${labels.imageIds})`)
-          .limit(1);
-        if (used) {
-          throw new ApiError(409, "image_in_use", "Take the image off its labels first");
-        }
+        // The delete trigger (migration 0014) looks at every label, not only those the user can
+        // read, and waits for one still attaching the image.
         const removed = await tx
           .delete(uploads)
           .where(eq(uploads.id, id))
-          .returning({ storageKey: uploads.storageKey });
+          .returning({ storageKey: uploads.storageKey })
+          .catch((err) => {
+            if (pgCode(err) === "23503") {
+              throw new ApiError(409, "image_in_use", "Take the image off its labels first");
+            }
+            throw err;
+          });
         if (!removed[0]) throw new ApiError(404, "not_found", "Image not found");
         return removed[0].storageKey;
       });

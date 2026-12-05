@@ -48,9 +48,9 @@ const routes = {
     method: "get",
     path: itemPath,
     operationId: "getLabel",
-    summary: "Read a label",
+    summary: "Read a label; public ones need no sign-in",
     request: { params },
-    responses: { 200: json(LabelDetail, "Label"), ...errorResponses(400, 401, 404) },
+    responses: { 200: json(LabelDetail, "Label"), ...errorResponses(400, 404) },
   }),
   patch: createRoute({
     ...common,
@@ -80,7 +80,7 @@ export function registerLabelRoutes(app: OpenAPIHono<AppEnv>, labels: LabelServi
     c.json(await labels.create(requireSession(c).user, c.req.valid("json")), 201),
   );
   app.openapi(routes.get, async (c) =>
-    c.json(await labels.get(requireSession(c).user, c.req.valid("param").id), 200),
+    c.json(await labels.get(c.get("session")?.user ?? null, c.req.valid("param").id), 200),
   );
   app.openapi(routes.patch, async (c) =>
     c.json(

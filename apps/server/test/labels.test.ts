@@ -4,6 +4,7 @@
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Client } from "pg";
 import { describe, expect, it } from "vitest";
 import { call, type Json, TEST_DATABASE_URL, type TestApp, twoUsers, withApp } from "./helpers.ts";
 import { jpeg, png, SECRET, webp } from "./image-fixtures.ts";
@@ -307,6 +308,123 @@ describe.skipIf(!TEST_DATABASE_URL)("labels and uploads on PostgreSQL", () => {
       });
       expect(unreadable.status).toBe(403);
       expect(code(unreadable)).toBe("recipe_unreadable");
+    });
+  }, 20_000);
+  it("opens a public label without signing in, and hides a private one", async () => {
+    await withApp({}, async (app) => {
+      const { adminToken: admin } = await twoUsers(app);
+      const { batchId } = await creditedBatch(app, admin);
+      const made = await call(app, "POST", "/api/labels", {
+        token: admin,
+        body: { batchId, template: "classic-crest", size: "bottle-12oz" },
+      });
+      const path = `/api/labels/${made.json.id}`;
+      expect((await call(app, "GET", path)).status).toBe(404);
+      await call(app, "PUT", `${path}/visibility`, {
+        token: admin,
+        body: { visibility: "public" },
+      });
+      const seen = await call(app, "GET", path);
+      expect(seen.status).toBe(200);
+      expect(seen.json).toMatchObject({ id: made.json.id, credit: made.json.credit });
+      expect(seen.json.can).toEqual({
+        contribute: false,
+        edit: false,
+        delete: false,
+        share: false,
+      });
+    });
+  }, 20_000);
+
+  it("keeps an image on any label, even one its owner can no longer see", async () => {
+    await withApp({}, async (app) => {
+      const { adminToken: admin, annToken: ann } = await twoUsers(app);
+      const { batchId } = await creditedBatch(app, admin);
+      const made = await call(app, "POST", "/api/labels", {
+        token: admin,
+        body: { batchId, template: "classic-crest", size: "bottle-12oz" },
+      });
+      const path = `/api/labels/${made.json.id}`;
+      const given = await share(app, admin, path, "edit");
+      const hers = (await upload(app, ann, png().raw)).json.id as string;
+      const put = await call(app, "PATCH", path, { token: ann, body: { imageIds: [hers] } });
+      expect(put.status).toBe(200);
+      await call(app, "DELETE", `${path}/shares/${given.json.id}`, { token: admin });
+      expect((await call(app, "GET", path, { token: ann })).status).toBe(404);
+
+      const inUse = await call(app, "DELETE", `/api/uploads/${hers}`, { token: ann });
+      expect(inUse.status).toBe(409);
+      expect(inUse.json.error).toEqual({
+        code: "image_in_use",
+        message: "Take the image off its labels first",
+      });
+      expect((await call(app, "GET", path, { token: admin })).json.imageIds).toEqual([hers]);
+    });
+  }, 20_000);
+
+  it("never lets attaching and deleting an image race", async () => {
+    await withApp({}, async (app, sql) => {
+      const { adminToken: admin } = await twoUsers(app);
+      const { batchId } = await creditedBatch(app, admin);
+      const label = (
+        await call(app, "POST", "/api/labels", {
+          token: admin,
+          body: { batchId, template: "classic-crest", size: "bottle-12oz" },
+        })
+      ).json.id as string;
+      const image = async () => (await upload(app, admin, png().raw)).json.id as string;
+      const connect = async () => {
+        const c = new Client({
+          host: sql.host,
+          port: sql.port,
+          database: sql.database,
+          user: sql.user,
+          password: sql.password as string,
+        });
+        await c.connect();
+        return c;
+      };
+      const other = await connect();
+      const watch = await connect();
+      // Waits until a statement is blocked on a row lock, so the race really happens.
+      const blocked = async () => {
+        for (let i = 0; i < 100; i++) {
+          const { rowCount } = await watch.query(
+            "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'",
+          );
+          if (rowCount) return;
+          await new Promise((r) => setTimeout(r, 20));
+        }
+        throw new Error("nothing waited for the lock");
+      };
+      const attach = (c: Client, id: string) =>
+        c.query("UPDATE labels SET image_ids = ARRAY[$1::uuid] WHERE id = $2", [id, label]);
+      const remove = (c: Client, id: string) => c.query("DELETE FROM uploads WHERE id = $1", [id]);
+      try {
+        // Attach first: the delete waits for it, then sees the label.
+        const first = await image();
+        await sql.query("BEGIN");
+        await attach(sql, first);
+        const deleting = remove(other, first);
+        await blocked();
+        await sql.query("COMMIT");
+        await expect(deleting).rejects.toMatchObject({ code: "23503" });
+
+        // Delete first: the attach waits for it, then finds the image gone.
+        await sql.query("UPDATE labels SET image_ids = '{}' WHERE id = $1", [label]);
+        const second = await image();
+        await other.query("BEGIN");
+        await remove(other, second);
+        const attaching = attach(sql, second);
+        await blocked();
+        await other.query("COMMIT");
+        await expect(attaching).rejects.toMatchObject({ code: "23503" });
+        const { rows } = await sql.query("SELECT image_ids FROM labels WHERE id = $1", [label]);
+        expect(rows[0].image_ids).toEqual([]);
+      } finally {
+        await other.end();
+        await watch.end();
+      }
     });
   }, 20_000);
 });
