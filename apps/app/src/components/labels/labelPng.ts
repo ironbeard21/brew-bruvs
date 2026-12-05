@@ -264,6 +264,25 @@ function glyphForChar(ch: string): readonly number[] {
   return FONT_5X7[base] ?? FONT_5X7[ch.toUpperCase()] ?? FONT_5X7[" "] ?? [0, 0, 0, 0, 0, 0, 0];
 }
 
+/**
+ * Returns true only when every character in `value` can be drawn accurately by the
+ * built-in ASCII bitmap font (without stripping diacritics or dropping non-Latin scripts).
+ */
+export function canRenderBitmapText(value: string): boolean {
+  for (const ch of value.normalize("NFC")) {
+    if (ch === " " || ch === "\t" || ch === "\n" || ch === "\r") continue;
+    if (ch === "·" || ch === "•" || ch === "–" || ch === "—") continue;
+    const code = ch.codePointAt(0) ?? 0;
+    if (code < 0x20 || code > 0x7e) {
+      return false;
+    }
+    if (!FONT_5X7[ch.toUpperCase()]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function wrapAllText(value: string, maxCharsPerLine: number): string[] {
   const clean = value.trim().replace(/\s+/g, " ");
   if (!clean) return [];
@@ -332,6 +351,11 @@ export function renderLabelPngBytes(
   palette: LabelPalette,
   dpi = PRINT_DPI,
 ): Uint8Array {
+  if (draft.credit && !canRenderBitmapText(formatCreditLine(draft.credit))) {
+    throw new Error(
+      "Native PNG export cannot faithfully draw accented or non-Latin characters in this recipe's attribution. Export as Print-ready PDF instead (full Unicode font support), or export PNG from the web app.",
+    );
+  }
   const size = getLabelSize(draft.sizeId);
   const w = mmToPixels(size.widthMm, dpi);
   const h = mmToPixels(size.heightMm, dpi);

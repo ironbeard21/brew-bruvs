@@ -10,10 +10,12 @@ import { LabelDesigner } from "../src/components/labels/LabelDesigner";
 import {
   buildPrintPdfFromJpeg,
   buildVectorLabelPdf,
+  canEncodePdfWinAnsi,
   encodePdfWinAnsi,
   exportLabelPdf,
   exportLabelPng,
   type NativeFileShareAdapter,
+  renderLabelPrintHtml,
   renderLabelSvg,
 } from "../src/components/labels/labelExport";
 import {
@@ -33,7 +35,12 @@ import {
   paletteFromTheme,
   validateLabelImageBytes,
 } from "../src/components/labels/labelModel";
-import { injectPngDpi, readPngDpi, renderLabelPngBytes } from "../src/components/labels/labelPng";
+import {
+  canRenderBitmapText,
+  injectPngDpi,
+  readPngDpi,
+  renderLabelPngBytes,
+} from "../src/components/labels/labelPng";
 import type { KeyValueStorage } from "../src/state/storage";
 import { ThemeProvider } from "../src/state/theme";
 import { UnitsProvider } from "../src/state/units";
@@ -380,6 +387,79 @@ describe("Label SVG & print-ready PDF exports", () => {
     expect(pdfText).toContain(encodePdfWinAnsi("Écaussinnes"));
     expect(pdfText).toContain(encodePdfWinAnsi("Archive"));
     expect(pdfText).not.toContain("...");
+
+    // Native PNG bitmap renderer refuses accented credit rather than stripping accents
+    expect(canRenderBitmapText(formatCreditLine(longCredit))).toBe(false);
+    expect(() => renderLabelPngBytes(draft, palette, 300)).toThrow(/attribution/i);
+  });
+
+  it("renders non-Latin credits (Japanese, Polish, Cyrillic) via native expo-print PDF and blocks fallback exports that would damage credit", async () => {
+    const palette = paletteFromTheme(getThemeById("amber-ale").colors);
+    const japaneseCredit = {
+      author: "山田太郎 & Łukasz Kowalski",
+      site: "東京ブルワリーアーカイブ · Пивоварня",
+      sourceUrl: "https://tokyo-brew.example/yuzu-saison",
+      importedAt: null,
+      license: "CC-BY-4.0",
+    };
+    const draft = {
+      ...createDefaultLabelDraft("metric", "beer"),
+      title: "Yuzu Farmhouse",
+      credit: japaneseCredit,
+    };
+
+    // SVG and expo-print HTML preserve every non-Latin character cleanly
+    const html = renderLabelPrintHtml(draft, palette);
+    expect(html).toContain('charset="utf-8"');
+    expect(html).toContain("山田太郎");
+    expect(html).toContain("Łukasz Kowalski");
+    expect(html).toContain("東京ブルワリーアーカイブ");
+    expect(html).toContain("Пивоварня");
+
+    // Fallback bitmap PNG and WinAnsi vector PDF MUST refuse to export damaged/blank credits
+    expect(canEncodePdfWinAnsi(formatCreditLine(japaneseCredit))).toBe(false);
+    expect(() => buildVectorLabelPdf(draft, palette)).toThrow(/non-Latin/i);
+    expect(() => renderLabelPngBytes(draft, palette, 300)).toThrow(/attribution/i);
+
+    // On native phones, exportLabelPdf uses expo-print (system fonts) and shares the real PDF
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
+    try {
+      const printedHtmls: string[] = [];
+      const sharedCalls: Array<{ uri: string; mimeType: string }> = [];
+      const adapter: NativeFileShareAdapter = {
+        async writeCacheFile(filename) {
+          return `file:///cache/${filename}`;
+        },
+        async isSharingAvailable() {
+          return true;
+        },
+        async printHtmlToPdf(docHtml, opts) {
+          printedHtmls.push(docHtml);
+          return `file:///cache/${opts.filename}`;
+        },
+        async shareFile(uri, opts) {
+          sharedCalls.push({ uri, mimeType: opts.mimeType });
+        },
+      };
+
+      const pdfRes = await exportLabelPdf(draft, palette, adapter);
+      expect(pdfRes.method).toBe("share");
+      expect(printedHtmls).toHaveLength(1);
+      expect(printedHtmls[0]).toContain("山田太郎");
+      expect(printedHtmls[0]).toContain("Łukasz Kowalski");
+      expect(sharedCalls[0]).toEqual({
+        uri: `file:///cache/${pdfRes.filename}`,
+        mimeType: "application/pdf",
+      });
+
+      // Native PNG blocks cleanly instead of drawing empty spaces for Japanese credit
+      await expect(exportLabelPng(draft, palette, adapter)).rejects.toThrow(
+        /Export as Print-ready PDF instead/i,
+      );
+    } finally {
+      Object.defineProperty(Platform, "OS", { value: originalOS, configurable: true });
+    }
   });
 
   it("encodes 300-DPI pHYs metadata in PNG exports and shares real binary PNG/PDF files on native", async () => {

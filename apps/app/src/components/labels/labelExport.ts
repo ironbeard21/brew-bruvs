@@ -322,6 +322,39 @@ const WINANSI_EXTRA: Record<number, number> = {
 };
 
 /**
+ * Returns true only when every character in `value` maps directly to Windows-1252
+ * (without stripping diacritics or substituting '?').
+ */
+export function canEncodePdfWinAnsi(value: string): boolean {
+  const nfc = value.normalize("NFC");
+  for (const ch of nfc) {
+    const code = ch.codePointAt(0) ?? 0x20;
+    if (code >= 0x20 && code <= 0x7e) continue;
+    if (code >= 0xa0 && code <= 0xff) continue;
+    if (WINANSI_EXTRA[code] !== undefined) continue;
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Wraps the exact-mm SVG label in a UTF-8 HTML document sized via `@page` for
+ * native system WebView/WebKit PDF rendering (`expo-print`) with full Unicode fonts.
+ */
+export function renderLabelPrintHtml(draft: LabelDraft, palette: LabelPalette): string {
+  const size = getLabelSize(draft.sizeId);
+  const svg = renderLabelSvg(draft, palette);
+  return [
+    "<!doctype html>",
+    '<html><head><meta charset="utf-8" />',
+    `<style>@page{size:${size.widthMm}mm ${size.heightMm}mm;margin:0;}` +
+      `html,body{margin:0;padding:0;width:${size.widthMm}mm;height:${size.heightMm}mm;overflow:hidden;background:${escapeXml(palette.background)};}` +
+      "svg{display:block;width:100%;height:100%;}</style>",
+    `</head><body>${svg}</body></html>`,
+  ].join("");
+}
+
+/**
  * Encodes Unicode text into a PDF literal string for Type1 fonts configured with
  * `/Encoding /WinAnsiEncoding`, preserving Latin-1 accented characters (`É`, `ü`, `ö`,
  * `ñ`, `ç`, `–`, `—`, `·`, `×`, etc.) using standard PDF octal escapes.
@@ -449,6 +482,11 @@ export function buildPrintPdfFromJpeg(
  * recipe attribution across multiple lines without truncation.
  */
 export function buildVectorLabelPdf(draft: LabelDraft, palette: LabelPalette): Uint8Array {
+  if (draft.credit && !canEncodePdfWinAnsi(formatCreditLine(draft.credit))) {
+    throw new Error(
+      "Vector PDF fallback cannot encode non-Latin characters in this recipe's attribution. Use native system print (expo-print) or web export for full Unicode support.",
+    );
+  }
   const size = getLabelSize(draft.sizeId);
   const wPt = mmToPoints(size.widthMm);
   const hPt = mmToPoints(size.heightMm);
@@ -667,6 +705,11 @@ export interface NativeFileShareAdapter {
     uri: string,
     opts: { mimeType: string; uti: string; dialogTitle: string },
   ): Promise<void>;
+  /** Renders UTF-8 HTML/SVG to a real PDF file with native system Unicode fonts (`expo-print`). */
+  printHtmlToPdf?: (
+    html: string,
+    opts: { widthPt: number; heightPt: number; filename: string },
+  ) => Promise<string>;
 }
 
 const defaultNativeShareAdapter: NativeFileShareAdapter = {
@@ -690,6 +733,27 @@ const defaultNativeShareAdapter: NativeFileShareAdapter = {
       UTI: opts.uti,
       dialogTitle: opts.dialogTitle,
     });
+  },
+  async printHtmlToPdf(
+    html: string,
+    opts: { widthPt: number; heightPt: number; filename: string },
+  ): Promise<string> {
+    const Print = await import("expo-print");
+    const result = await Print.printToFileAsync({
+      html,
+      width: Math.round(opts.widthPt),
+      height: Math.round(opts.heightPt),
+    });
+    try {
+      const { File, Paths } = await import("expo-file-system");
+      const src = new File(result.uri);
+      const bytes = await src.bytes();
+      const target = new File(Paths.cache, opts.filename);
+      target.write(bytes);
+      return target.uri;
+    } catch {
+      return result.uri;
+    }
   },
 };
 
@@ -786,20 +850,17 @@ export async function exportLabelPdf(
   const heightPx = mmToPixels(size.heightMm, PRINT_DPI);
   const filename = `${labelFilenameSlug(draft.title)}-${size.id}.pdf`;
 
-  let pdfBytes: Uint8Array | null = null;
   if (Platform.OS === "web" && typeof document !== "undefined") {
+    let pdfBytes: Uint8Array | null = null;
     const svg = renderLabelSvg(draft, palette);
     const jpegBlob = await rasterizeSvgOnWeb(svg, widthPx, heightPx, "image/jpeg");
     if (jpegBlob) {
       const jpegBytes = new Uint8Array(await jpegBlob.arrayBuffer());
       pdfBytes = buildPrintPdfFromJpeg(jpegBytes, widthPx, heightPx, size.widthMm, size.heightMm);
     }
-  }
-  if (!pdfBytes) {
-    pdfBytes = buildVectorLabelPdf(draft, palette);
-  }
-
-  if (Platform.OS === "web" && typeof document !== "undefined") {
+    if (!pdfBytes) {
+      pdfBytes = buildVectorLabelPdf(draft, palette);
+    }
     triggerWebDownload(bytesToBlob(pdfBytes, "application/pdf"), filename);
     return {
       filename,
@@ -811,12 +872,33 @@ export async function exportLabelPdf(
     };
   }
 
-  await shareNativeBinaryFile(
-    filename,
-    pdfBytes,
-    { mimeType: "application/pdf", uti: "com.adobe.pdf" },
-    nativeShareAdapter,
-  );
+  // On native phones, prefer expo-print (system WebView/WebKit fonts -> full Unicode
+  // support for Japanese, Greek, Cyrillic, Latin accents, plus crisp embedded artwork).
+  const available = await nativeShareAdapter.isSharingAvailable();
+  if (!available) {
+    throw new Error("Native file sharing is not available on this device.");
+  }
+  if (nativeShareAdapter.printHtmlToPdf) {
+    const html = renderLabelPrintHtml(draft, palette);
+    const pdfUri = await nativeShareAdapter.printHtmlToPdf(html, {
+      widthPt: mmToPoints(size.widthMm),
+      heightPt: mmToPoints(size.heightMm),
+      filename,
+    });
+    await nativeShareAdapter.shareFile(pdfUri, {
+      mimeType: "application/pdf",
+      uti: "com.adobe.pdf",
+      dialogTitle: filename,
+    });
+  } else {
+    const pdfBytes = buildVectorLabelPdf(draft, palette);
+    await shareNativeBinaryFile(
+      filename,
+      pdfBytes,
+      { mimeType: "application/pdf", uti: "com.adobe.pdf" },
+      nativeShareAdapter,
+    );
+  }
   return {
     filename,
     widthPx,
