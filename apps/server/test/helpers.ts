@@ -4,6 +4,7 @@ import { strictEqual } from "node:assert";
 import { APP_ROLE, createDb, migrateUp } from "@brew-bruvs/db";
 import { withTestDatabase } from "@brew-bruvs/db/testing";
 import { Client } from "pg";
+import { type AiDeps, createAiService } from "../src/ai/service.ts";
 import { type AppDeps, createApp } from "../src/app.ts";
 import type { Oidc } from "../src/auth/oidc.ts";
 import { createLogger } from "../src/logger.ts";
@@ -34,9 +35,28 @@ interface TestAppOptions {
   readRecipeUrl?: Parameters<typeof createRecipeFileService>[1];
   fetchBrewfather?: Parameters<typeof createBrewfatherService>[1];
   webhookSender?: Parameters<typeof createWebhookService>[1];
+  ai?: Partial<AiDeps>;
 }
 
-function deps(db: ReturnType<typeof createDb>["db"], opts: TestAppOptions = {}): AppDeps {
+/** AI off unless a test turns a provider on; no keyring, no budget. */
+export const testAiDeps = (over: Partial<AiDeps> = {}): AiDeps => ({
+  keyring: undefined,
+  ai: {
+    envKeys: { anthropic: undefined, openai: undefined },
+    monthlyBudgetMicros: 0,
+    dailyRequestsPerUser: 50,
+    timeoutMs: 5_000,
+  },
+  // Never a live service: any call a test didn't set up fails.
+  fetch: () => Promise.reject(new Error("no network in tests")),
+  ...over,
+});
+
+function deps(
+  db: ReturnType<typeof createDb>["db"],
+  opts: TestAppOptions = {},
+  system = db,
+): AppDeps {
   const { baseUrl = BASE_URL, webDir, signupMode = "invite" } = opts;
   const profiles = createEquipmentProfileService(db, { baseUrl });
   return {
@@ -56,6 +76,7 @@ function deps(db: ReturnType<typeof createDb>["db"], opts: TestAppOptions = {}):
     webhooks: createWebhookService(db, opts.webhookSender),
     sharing: createSharingService(db),
     activity: createActivityService(db),
+    ai: createAiService(db, system, testAiDeps(opts.ai)),
     auth: {
       auth: createAuthService(db, { baseUrl, signupMode }),
       oidc: opts.oidc,
@@ -77,7 +98,12 @@ export type TestApp = ReturnType<typeof createApp>;
 /** Runs `run` with an app on its own freshly migrated database, dropped afterwards. */
 export async function withApp(
   opts: TestAppOptions,
-  run: (app: TestApp, sql: Client, jobs: ReturnType<typeof createDb>["db"]) => Promise<void>,
+  run: (
+    app: TestApp,
+    sql: Client,
+    jobs: ReturnType<typeof createDb>["db"],
+    db: ReturnType<typeof createDb>["db"],
+  ) => Promise<void>,
 ): Promise<void> {
   if (!TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL is not set");
   await withTestDatabase(TEST_DATABASE_URL, async (url) => {
@@ -89,7 +115,7 @@ export async function withApp(
     try {
       await sql.connect();
       await migrateUp(sql);
-      await run(createApp(deps(db, opts)), sql, jobs.db);
+      await run(createApp(deps(db, opts, jobs.db)), sql, jobs.db, db);
     } finally {
       await close();
       await jobs.close();

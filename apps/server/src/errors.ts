@@ -8,24 +8,37 @@ export const ErrorSchema = z
     error: z.object({
       code: z.string().openapi({ example: "not_found" }),
       message: z.string().openapi({ example: "Not found" }),
+      // What the client needs to act on the error, e.g. the terms for consent_required.
+      details: z.record(z.string(), z.unknown()).optional(),
     }),
   })
   .openapi("Error");
 
 export type ErrorBody = z.infer<typeof ErrorSchema>;
 
-export function errorBody(code: string, message: string): ErrorBody {
-  return { error: { code, message } };
+export function errorBody(
+  code: string,
+  message: string,
+  details?: Record<string, unknown>,
+): ErrorBody {
+  return { error: { code, message, ...(details && { details }) } };
 }
 
 /** Throw from services or handlers; the app turns it into the error format above. */
 export class ApiError extends Error {
   readonly status: ContentfulStatusCode;
   readonly code: string;
-  constructor(status: ContentfulStatusCode, code: string, message: string) {
+  readonly details: Record<string, unknown> | undefined;
+  constructor(
+    status: ContentfulStatusCode,
+    code: string,
+    message: string,
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 

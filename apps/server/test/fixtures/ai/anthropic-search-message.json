@@ -1,0 +1,37 @@
+{
+  "id": "msg_01Q3S7mP8vRk2YtLw9aB4cDe",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {
+      "type": "server_tool_use",
+      "id": "srvtoolu_01WYG3ziw53XMcoyKL4XcZmE",
+      "name": "web_search",
+      "input": { "query": "cascade hop alpha acid range" }
+    },
+    {
+      "type": "web_search_tool_result",
+      "tool_use_id": "srvtoolu_01WYG3ziw53XMcoyKL4XcZmE",
+      "content": [
+        {
+          "type": "web_search_result",
+          "url": "https://hops.example/cascade",
+          "title": "Cascade",
+          "encrypted_content": "EqgfCioIARgBIiQ3YTAwMjY1Mi1mZjM5",
+          "page_age": "2026-03-01"
+        }
+      ]
+    },
+    { "type": "text", "text": "Cascade usually measures 4.5–7% alpha acid." }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 9412,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 310,
+    "server_tool_use": { "web_search_requests": 2 }
+  }
+}
