@@ -1,0 +1,669 @@
+{
+  "backsweetenToGravity": [
+    {
+      "args": [
+        {
+          "volumeL": 20,
+          "currentSg": 1.0,
+          "targetSg": 1.02,
+          "sweetenerSg": 1.06
+        }
+      ],
+      "expected": {
+        "sweetenerL": 10,
+        "sweetenerKg": 10.580951800000001,
+        "finalVolumeL": 30
+      },
+      "tolerance": 1e-9,
+      "source": "Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012): 20 L x 20 points / (60 - 20) points = 10 L"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "currentSg": 0.996,
+          "targetSg": 1.012,
+          "sweetenerSg": 1.4212989736877732
+        }
+      ],
+      "expected": {
+        "sweetenerL": 0.7427333551828095,
+        "sweetenerKg": 1.0537491593036687,
+        "finalVolumeL": 19.74273335518281
+      },
+      "tolerance": 1e-9,
+      "source": "Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012); honey USDA ERS Agricultural Handbook 697 (1992, public domain) Table 6, 11.84 lb/gal"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 23,
+          "currentSg": 1.0,
+          "targetSg": 1.015,
+          "sweetenerSg": 1.205460485062869
+        }
+      ],
+      "expected": {
+        "sweetenerL": 1.8113993560717687,
+        "sweetenerKg": 2.1796464705003387,
+        "finalVolumeL": 24.811399356071767
+      },
+      "tolerance": 1e-9,
+      "source": "Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012); apple concentrate 45 \u00b0Brix, USDA ERS Agricultural Handbook 697 (1992, public domain) Table 40"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "currentSg": 0.998,
+          "targetSg": 1.01,
+          "sweetenerSg": 1.0525962648284455
+        }
+      ],
+      "expected": {
+        "sweetenerL": 5.352581990891921,
+        "sweetenerKg": 5.623983319064831,
+        "finalVolumeL": 24.35258199089192
+      },
+      "tolerance": 1e-9,
+      "source": "Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012); apple juice 13 \u00b0Brix, USDA ERS Agricultural Handbook 697 (1992, public domain) Table 40"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 0.1,
+          "currentSg": 0.99,
+          "targetSg": 1.005,
+          "sweetenerSg": 1.2329672265098297
+        }
+      ],
+      "expected": {
+        "sweetenerL": 0.00657989318449383,
+        "sweetenerKg": 0.00809821396202349,
+        "finalVolumeL": 0.10657989318449383
+      },
+      "tolerance": 1e-9,
+      "source": "Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012); grape concentrate 50 \u00b0Brix, USDA ERS Agricultural Handbook 697 (1992, public domain) Table 40"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 1000,
+          "currentSg": 1.002,
+          "targetSg": 1.002,
+          "sweetenerSg": 1.4212989736877732
+        }
+      ],
+      "expected": {
+        "sweetenerL": 0.0,
+        "sweetenerKg": 0.0,
+        "finalVolumeL": 1000.0
+      },
+      "tolerance": 1e-9,
+      "source": "Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012): already at target, nothing to add"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "currentSg": 0.996,
+          "targetSg": 1.01,
+          "sweetenerSg": 1.4212989736877732,
+          "abvPct": 12,
+          "freeSo2Ppm": 50
+        }
+      ],
+      "expected": {
+        "sweetenerL": 0.6467314946473149,
+        "sweetenerKg": 0.9175470093329482,
+        "finalVolumeL": 19.646731494647316,
+        "abvPct": 11.604983763437588,
+        "sorbateGrams": 2.8919896731505217,
+        "metabisulfiteGrams": 1.7054454422436907
+      },
+      "tolerance": 1e-9,
+      "source": "Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012); sorbate at the diluted ABV from the home-winemaking sorbic acid table; 57.6% SO2 metabisulfite"
+    }
+  ],
+  "fruitAdditionMeadWine": [
+    {
+      "args": [
+        {
+          "volumeL": 9,
+          "currentSg": 1.0,
+          "fruitKg": 1,
+          "sugarFraction": 0.1,
+          "waterFraction": 0.9
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.1,
+        "juiceL": 0.9632404616774904,
+        "finalVolumeL": 9.96324046167749,
+        "sgAfter": 1.0038702040258047,
+        "abvIncrease": 0.5079642783868694
+      },
+      "tolerance": 1e-9,
+      "source": "worked example: 1 kg of 10 \u00b0Brix juice-equivalent fruit into 9 L of dry mead, blended by gravity points"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "currentSg": 1.0,
+          "fruitKg": 4,
+          "sugarFraction": 0.044199999999999996,
+          "waterFraction": 0.8575
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.17679999999999998,
+        "juiceL": 3.544957892845671,
+        "finalVolumeL": 22.54495789284567,
+        "sgAfter": 1.0030310633161386,
+        "abvIncrease": 0.397827060243156
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 167755 (raspberry): sugars 4.42, water 85.75 g/100 g"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "currentSg": 0.998,
+          "fruitKg": 6,
+          "sugarFraction": 0.0849,
+          "waterFraction": 0.8613
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.5094000000000001,
+        "juiceL": 5.490903216336094,
+        "finalVolumeL": 24.490903216336093,
+        "sgAfter": 1.0064724880308609,
+        "abvIncrease": 1.053161096217277
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 173954 (cherry-sour): sugars 8.49, water 86.13 g/100 g"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 23,
+          "currentSg": 1.01,
+          "fruitKg": 8,
+          "sugarFraction": 0.048799999999999996,
+          "waterFraction": 0.8815000000000001
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.39039999999999997,
+        "juiceL": 7.304928166234476,
+        "finalVolumeL": 30.304928166234475,
+        "sgAfter": 1.012567919673214,
+        "abvIncrease": 0.6534143439128874
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 173946 (blackberry): sugars 4.88, water 88.15 g/100 g"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 0.1,
+          "currentSg": 1.0,
+          "fruitKg": 0.02,
+          "sugarFraction": 0.11199999999999999,
+          "waterFraction": 0.7293000000000001
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.00224,
+        "juiceL": 0.01599387635477264,
+        "finalVolumeL": 0.11599387635477265,
+        "sgAfter": 1.0074349993880316,
+        "abvIncrease": 0.975843669679174
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 169108 (passion-fruit): sugars 11.2, water 72.93 g/100 g"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 100,
+          "currentSg": 0.996,
+          "fruitKg": 30,
+          "sugarFraction": 0.0489,
+          "waterFraction": 0.9095
+        }
+      ],
+      "expected": {
+        "sugarKg": 1.467,
+        "juiceL": 28.236801105763416,
+        "finalVolumeL": 128.23680110576342,
+        "sgAfter": 1.0013019605149152,
+        "abvIncrease": 0.5802811761575762
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 167762 (strawberry): sugars 4.89, water 90.95 g/100 g"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "currentSg": 1.005,
+          "fruitKg": 5,
+          "sugarFraction": 0.1366,
+          "waterFraction": 0.8346,
+          "abvPct": 13
+        }
+      ],
+      "expected": {
+        "sugarKg": 0.683,
+        "juiceL": 4.601874097792485,
+        "finalVolumeL": 23.601874097792486,
+        "sgAfter": 1.0151626875896878,
+        "abvIncrease": 1.4618078341265592,
+        "abvPct": 10.465270638110143
+      },
+      "tolerance": 1e-9,
+      "source": "USDA FoodData Central SR Legacy 169910 (mango); current ABV diluted to the final volume"
+    }
+  ],
+  "stepFeed": [
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "og": 1.1,
+          "finalSg": 1.0,
+          "targetAbvPct": 15,
+          "sweetenerSg": 1.4,
+          "feeds": 2,
+          "formula": "standard"
+        }
+      ],
+      "expected": {
+        "requiredOg": 1.1142857142857143,
+        "sweetenerL": 0.9499999999999971,
+        "sweetenerKg": 1.3276099899999958,
+        "finalVolumeL": 19.949999999999996,
+        "perFeedL": 0.47499999999999853,
+        "perFeedKg": 0.6638049949999979
+      },
+      "tolerance": 1e-9,
+      "source": "worked example: required OG = 1.000 + 15 / 131.25 = 1.114286 (abvStandard inverted); Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012)"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "og": 1.1,
+          "finalSg": 0.996,
+          "targetAbvPct": 16,
+          "sweetenerSg": 1.4212989736877732,
+          "feeds": 3,
+          "formula": "alternate"
+        }
+      ],
+      "expected": {
+        "requiredOg": 1.1078495907760968,
+        "sweetenerL": 0.4758095975829775,
+        "sweetenerKg": 0.6750524396716685,
+        "finalVolumeL": 19.475809597582977,
+        "perFeedL": 0.15860319919432583,
+        "perFeedKg": 0.22501747989055618
+      },
+      "tolerance": 1e-9,
+      "source": "inverse of abvAlternate/abvStandard by bisection; Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012)"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 23,
+          "og": 1.09,
+          "finalSg": 1.01,
+          "targetAbvPct": 14,
+          "sweetenerSg": 1.4212989736877732,
+          "feeds": 4,
+          "formula": "alternate"
+        }
+      ],
+      "expected": {
+        "requiredOg": 1.1066808706092082,
+        "sweetenerL": 1.2194467522931447,
+        "sweetenerKg": 1.7300838599448851,
+        "finalVolumeL": 24.219446752293145,
+        "perFeedL": 0.3048616880732862,
+        "perFeedKg": 0.4325209649862213
+      },
+      "tolerance": 1e-9,
+      "source": "inverse of abvAlternate/abvStandard by bisection; Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012)"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 5,
+          "og": 1.08,
+          "finalSg": 1.0,
+          "targetAbvPct": 12.5,
+          "sweetenerSg": 1.2329672265098297,
+          "feeds": 1,
+          "formula": "alternate"
+        }
+      ],
+      "expected": {
+        "requiredOg": 1.0894352072553923,
+        "sweetenerL": 0.3286795275508036,
+        "sweetenerKg": 0.40452284929424115,
+        "finalVolumeL": 5.328679527550803,
+        "perFeedL": 0.3286795275508036,
+        "perFeedKg": 0.40452284929424115
+      },
+      "tolerance": 1e-9,
+      "source": "inverse of abvAlternate/abvStandard by bisection; Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012)"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 100,
+          "og": 1.06,
+          "finalSg": 0.995,
+          "targetAbvPct": 9,
+          "sweetenerSg": 1.4212989736877732,
+          "feeds": 20,
+          "formula": "standard"
+        }
+      ],
+      "expected": {
+        "requiredOg": 1.0635714285714286,
+        "sweetenerL": 0.9983655494762121,
+        "sweetenerKg": 1.416426031088058,
+        "finalVolumeL": 100.99836554947622,
+        "perFeedL": 0.049918277473810606,
+        "perFeedKg": 0.0708213015544029
+      },
+      "tolerance": 1e-9,
+      "source": "inverse of abvAlternate/abvStandard by bisection; Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012)"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 0.1,
+          "og": 1.0,
+          "finalSg": 1.0,
+          "targetAbvPct": 18,
+          "sweetenerSg": 1.4212989736877732,
+          "feeds": 5,
+          "formula": "alternate"
+        }
+      ],
+      "expected": {
+        "requiredOg": 1.1225634045943433,
+        "sweetenerL": 0.04102738919449244,
+        "sweetenerKg": 0.05820739915670001,
+        "finalVolumeL": 0.14102738919449245,
+        "perFeedL": 0.008205477838898488,
+        "perFeedKg": 0.011641479831340002
+      },
+      "tolerance": 1e-9,
+      "source": "inverse of abvAlternate/abvStandard by bisection; Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012)"
+    },
+    {
+      "args": [
+        {
+          "volumeL": 19,
+          "og": 1.11,
+          "finalSg": 1.0,
+          "targetAbvPct": 17,
+          "sweetenerSg": 1.4212989736877732,
+          "feeds": 3
+        }
+      ],
+      "expected": {
+        "requiredOg": 1.1167803478532674,
+        "sweetenerL": 0.4230500149507807,
+        "sweetenerKg": 0.6002000509160753,
+        "finalVolumeL": 19.423050014950782,
+        "perFeedL": 0.14101667165026024,
+        "perFeedKg": 0.20006668363869176
+      },
+      "tolerance": 1e-9,
+      "source": "formula defaults to alternate; honey USDA ERS Agricultural Handbook 697 (1992, public domain) Table 6"
+    }
+  ],
+  "finingDose": [
+    {
+      "args": ["bentonite", 19],
+      "expected": {
+        "minAmount": 1.9000000000000001,
+        "maxAmount": 19.0,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "AWRI, 'Conducting a bentonite fining trial': typical rates trialled 0.1-1.0 g/L"
+    },
+    {
+      "args": ["bentonite", 0.1],
+      "expected": {
+        "minAmount": 0.010000000000000002,
+        "maxAmount": 0.1,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "AWRI, 'Conducting a bentonite fining trial': typical rates trialled 0.1-1.0 g/L"
+    },
+    {
+      "args": ["bentonite", 1000],
+      "expected": {
+        "minAmount": 100.0,
+        "maxAmount": 1000.0,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "AWRI, 'Conducting a bentonite fining trial': typical rates trialled 0.1-1.0 g/L"
+    },
+    {
+      "args": ["chitosan", 19],
+      "expected": {
+        "minAmount": 0.57,
+        "maxAmount": 1.9000000000000001,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories 2024 Winemaking Handbook p.122: Qi'Up XC chitosan 3-10 g/hL"
+    },
+    {
+      "args": ["chitosan", 0.1],
+      "expected": {
+        "minAmount": 0.003,
+        "maxAmount": 0.010000000000000002,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories 2024 Winemaking Handbook p.122: Qi'Up XC chitosan 3-10 g/hL"
+    },
+    {
+      "args": ["chitosan", 1000],
+      "expected": {
+        "minAmount": 30.0,
+        "maxAmount": 100.0,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories 2024 Winemaking Handbook p.122: Qi'Up XC chitosan 3-10 g/hL"
+    },
+    {
+      "args": ["kieselsol", 19],
+      "expected": {
+        "minAmount": 3.8000000000000003,
+        "maxAmount": 19.0,
+        "unit": "mL"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories 2024 Winemaking Handbook p.124: Gelocolle silica sol 20-100 mL/hL"
+    },
+    {
+      "args": ["kieselsol", 0.1],
+      "expected": {
+        "minAmount": 0.020000000000000004,
+        "maxAmount": 0.1,
+        "unit": "mL"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories 2024 Winemaking Handbook p.124: Gelocolle silica sol 20-100 mL/hL"
+    },
+    {
+      "args": ["kieselsol", 1000],
+      "expected": {
+        "minAmount": 200.0,
+        "maxAmount": 1000.0,
+        "unit": "mL"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories 2024 Winemaking Handbook p.124: Gelocolle silica sol 20-100 mL/hL"
+    },
+    {
+      "args": ["bentonite", 23],
+      "expected": {
+        "minAmount": 2.3,
+        "maxAmount": 23,
+        "unit": "g"
+      },
+      "tolerance": 1e-9,
+      "source": "AWRI, 'Conducting a bentonite fining trial': typical rates trialled 0.1-1.0 g/L: 23 L x 0.1-1.0 g/L"
+    },
+    {
+      "args": ["kieselsol", 100],
+      "expected": {
+        "minAmount": 20,
+        "maxAmount": 100,
+        "unit": "mL"
+      },
+      "tolerance": 1e-9,
+      "source": "Scott Laboratories 2024 Winemaking Handbook p.124: Gelocolle silica sol 20-100 mL/hL: 1 hL"
+    }
+  ],
+  "oakDose": [
+    {
+      "args": ["powder", 19],
+      "expected": {
+        "minGrams": 9.5,
+        "maxGrams": 38,
+        "minDays": 15,
+        "maxDays": 121.75
+      },
+      "tolerance": 1e-9,
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): powder 0.5-2 g/L, 15 days to 4 months"
+    },
+    {
+      "args": ["powder", 225],
+      "expected": {
+        "minGrams": 112.5,
+        "maxGrams": 450,
+        "minDays": 15,
+        "maxDays": 121.75
+      },
+      "tolerance": 1e-9,
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): powder 0.5-2 g/L, 15 days to 4 months"
+    },
+    {
+      "args": ["chips-white", 19],
+      "expected": {
+        "minGrams": 9.5,
+        "maxGrams": 76,
+        "minDays": 28,
+        "maxDays": 42
+      },
+      "tolerance": 1e-9,
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 0.5-4 g/L whites, 4-6 weeks"
+    },
+    {
+      "args": ["chips-white", 225],
+      "expected": {
+        "minGrams": 112.5,
+        "maxGrams": 900,
+        "minDays": 28,
+        "maxDays": 42
+      },
+      "tolerance": 1e-9,
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 0.5-4 g/L whites, 4-6 weeks"
+    },
+    {
+      "args": ["chips-red", 19],
+      "expected": {
+        "minGrams": 19,
+        "maxGrams": 114,
+        "minDays": 28,
+        "maxDays": 42
+      },
+      "tolerance": 1e-9,
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 1-6 g/L reds, 4-6 weeks"
+    },
+    {
+      "args": ["chips-red", 225],
+      "expected": {
+        "minGrams": 225,
+        "maxGrams": 1350,
+        "minDays": 28,
+        "maxDays": 42
+      },
+      "tolerance": 1e-9,
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 1-6 g/L reds, 4-6 weeks"
+    },
+    {
+      "args": ["cubes", 19],
+      "expected": {
+        "minGrams": 38,
+        "maxGrams": 76,
+        "minDays": 30.4375,
+        "maxDays": 182.625
+      },
+      "tolerance": 1e-9,
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): cubes 2-4 g/L, 1-6 months"
+    },
+    {
+      "args": ["cubes", 225],
+      "expected": {
+        "minGrams": 450,
+        "maxGrams": 900,
+        "minDays": 30.4375,
+        "maxDays": 182.625
+      },
+      "tolerance": 1e-9,
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): cubes 2-4 g/L, 1-6 months"
+    },
+    {
+      "args": ["staves", 19],
+      "expected": {
+        "minGrams": 19,
+        "maxGrams": 95,
+        "minDays": 182.625,
+        "maxDays": 365.25
+      },
+      "tolerance": 1e-9,
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): small staves 1-5 g/L, 6-12 months"
+    },
+    {
+      "args": ["staves", 225],
+      "expected": {
+        "minGrams": 225,
+        "maxGrams": 1125,
+        "minDays": 182.625,
+        "maxDays": 365.25
+      },
+      "tolerance": 1e-9,
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): small staves 1-5 g/L, 6-12 months"
+    },
+    {
+      "args": ["chips-red", 0.1],
+      "expected": {
+        "minGrams": 0.1,
+        "maxGrams": 0.6,
+        "minDays": 28,
+        "maxDays": 42
+      },
+      "tolerance": 1e-9,
+      "source": "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0): chips 1-6 g/L reds"
+    }
+  ]
+}
