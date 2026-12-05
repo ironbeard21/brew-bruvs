@@ -1,24 +1,85 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Notes on a batch, a recipe, or on their own; tasting notes add optional BJCP scores.
+// Notes about an object, or with no subject about their owner (a user or brewery); tasting notes
+// add optional BJCP scores. A note keeps its own owner, visibility and shares: reading its subject
+// only lets you read it when its writer chose that (visibleToSubjectReaders).
 import { type Db, schema } from "@brew-bruvs/db";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, exists, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { NoteInput, NotePatch, TastingScores } from "../contracts/batches.ts";
 import { ApiError } from "../errors.ts";
-import type { Action, User } from "../permissions.ts";
+import { type Action, can, type User } from "../permissions.ts";
 import {
   allowedActions,
   authorizeRow,
+  canOn,
+  loadOwned,
   newId,
   newOwner,
+  OWNED,
+  ownedBy,
   ownerOf,
   readableBy,
+  type ShareableType,
   signedIn,
   type Tx,
 } from "./access.ts";
 
-const { notes, recipes, batches, shares } = schema;
+const {
+  notes,
+  recipes,
+  batches,
+  inventoryItems,
+  equipmentItems,
+  equipmentProfiles,
+  labels,
+  shares,
+} = schema;
 type NoteRow = typeof notes.$inferSelect;
+
+/** What a note can be about: its field, the object's type, and the object's table. */
+const SUBJECTS = [
+  ["recipeId", "recipe", recipes],
+  ["batchId", "batch", batches],
+  ["inventoryItemId", "inventory_item", inventoryItems],
+  ["equipmentItemId", "equipment_item", equipmentItems],
+  ["equipmentProfileId", "equipment_profile", equipmentProfiles],
+  ["labelId", "label", labels],
+] as const;
+type SubjectKey = (typeof SUBJECTS)[number][0];
+
+/** The one subject set in `fields`, if any. */
+function subjectIn(fields: Partial<Record<SubjectKey, string | null | undefined>>) {
+  for (const [key, type] of SUBJECTS) {
+    const id = fields[key];
+    if (id) return { key, type: type as ShareableType, id };
+  }
+  return null;
+}
+
+/** Whether `user` can read the note only because its writer showed it to its subject's readers. */
+async function readableViaSubject(tx: Tx, user: User | null, row: NoteRow) {
+  const subject = row.visibleToSubjectReaders ? subjectIn(row) : null;
+  if (!subject) return false;
+  const found = await loadOwned(tx, subject.type, subject.id);
+  return found !== null && (await canOn(tx, user, "read", subject.type, found));
+}
+
+/** SQL for "shown to its subject's readers, and `viewer` can read the subject", for lists. */
+function subjectReadableBy(tx: Tx, viewer: User | null): SQL | undefined {
+  return and(
+    eq(notes.visibleToSubjectReaders, true),
+    or(
+      ...SUBJECTS.map(([key, type, table]) =>
+        exists(
+          tx
+            .select({ one: sql`1` })
+            .from(table)
+            .where(and(eq(table.id, notes[key]), readableBy(tx, viewer, type, table))),
+        ),
+      ),
+    ),
+  );
+}
 type Scores = z.infer<typeof TastingScores>;
 
 const SCORE_COLUMNS = {
@@ -60,6 +121,11 @@ function view(row: NoteRow) {
     body: row.body,
     recipeId: row.recipeId,
     batchId: row.batchId,
+    inventoryItemId: row.inventoryItemId,
+    equipmentItemId: row.equipmentItemId,
+    equipmentProfileId: row.equipmentProfileId,
+    labelId: row.labelId,
+    visibleToSubjectReaders: row.visibleToSubjectReaders,
     scores,
     visibility: row.visibility,
     owner: owner as NonNullable<typeof owner>,
@@ -69,32 +135,64 @@ function view(row: NoteRow) {
 }
 
 export function createNoteService(db: Db, opts: { baseUrl: string }) {
+  /**
+   * Checks `action` on a note: through its own owner, shares and visibility, or, for reading only,
+   * through its subject when shown to its readers. Throws 404 or 403.
+   */
   async function authorize(tx: Tx, user: User | null, action: Action, id: string) {
     const [row] = await tx.select().from(notes).where(eq(notes.id, id));
     if (!row) throw new ApiError(404, "not_found", "Note not found");
-    await authorizeRow(tx, user, action, "note", row, "Note");
+    if (await canOn(tx, user, "read", "note", row)) {
+      await authorizeRow(tx, user, action, "note", row, "Note");
+      return row;
+    }
+    if (!(await readableViaSubject(tx, user, row))) {
+      throw new ApiError(404, "not_found", "Note not found");
+    }
+    if (action !== "read") throw new ApiError(403, "forbidden", `You can't ${action} this note`);
     return row;
   }
 
   return {
-    /** Readable notes, newest first; filter to one recipe's or batch's notes. */
+    /**
+     * Readable notes, newest first. Filter to one subject's notes, to notes about no object
+     * (`standalone`), or to your own (`mine`) or a brewery's (`breweryId`).
+     */
     async list(
       viewer: User | null,
-      page: {
-        recipeId?: string | undefined;
-        batchId?: string | undefined;
+      page: Partial<Record<SubjectKey, string | undefined>> & {
+        standalone: boolean;
+        mine: boolean;
+        breweryId?: string | undefined;
         limit: number;
         offset: number;
       },
     ) {
+      const subject = subjectIn(page);
+      if (page.standalone && subject) {
+        throw new ApiError(400, "validation_error", "Use either standalone or a subject");
+      }
+      // Notes shown to one subject's readers: that subject is checked as a single object, so a
+      // reader of an unlisted recipe sees them too.
+      let viaSubject: SQL | undefined;
+      if (subject) {
+        const found = await loadOwned(db, subject.type, subject.id);
+        if (found && (await canOn(db, viewer, "read", subject.type, found))) {
+          viaSubject = eq(notes.visibleToSubjectReaders, true);
+        }
+      } else if (!page.standalone) {
+        viaSubject = subjectReadableBy(db, viewer);
+      }
+      const access =
+        ownedBy(viewer, notes, page) ?? or(readableBy(db, viewer, "note", notes), viaSubject);
       const rows = await db
         .select()
         .from(notes)
         .where(
           and(
-            readableBy(db, viewer, "note", notes),
-            page.recipeId ? eq(notes.recipeId, page.recipeId) : undefined,
-            page.batchId ? eq(notes.batchId, page.batchId) : undefined,
+            access,
+            ...SUBJECTS.map(([key]) => (page[key] ? eq(notes[key], page[key]) : undefined)),
+            ...(page.standalone ? SUBJECTS.map(([key]) => isNull(notes[key])) : []),
           ),
         )
         .orderBy(desc(notes.createdAt), desc(notes.id))
@@ -109,24 +207,29 @@ export function createNoteService(db: Db, opts: { baseUrl: string }) {
     /**
      * A note about something needs read access to it, and the note is yours and private. A note on
      * a brewery's batch goes in the batch log instead: it needs "contribute" (so not viewers),
-     * stays yours to edit, and the brewery can read it.
+     * stays yours to edit, and the brewery can read it. Showing a note to its subject's readers
+     * needs share on it, so only the brewery's owners can show a brewery's note.
      */
     async create(viewer: User | null, input: z.infer<typeof NoteInput>) {
       const user = signedIn(viewer);
       const owner = newOwner(user, input.breweryId);
       return db.transaction(async (tx) => {
-        if (input.recipeId) {
-          const [recipe] = await tx.select().from(recipes).where(eq(recipes.id, input.recipeId));
-          if (!recipe) throw new ApiError(404, "not_found", "Recipe not found");
-          await authorizeRow(tx, user, "read", "recipe", recipe, "Recipe");
-        }
+        const subject = subjectIn(input);
         let batchLog: string | null = null;
-        if (input.batchId) {
-          const [batch] = await tx.select().from(batches).where(eq(batches.id, input.batchId));
-          if (!batch) throw new ApiError(404, "not_found", "Batch not found");
-          batchLog = batch.ownerBreweryId;
+        if (subject) {
+          const { what } = OWNED[subject.type];
+          const found = await loadOwned(tx, subject.type, subject.id);
+          if (!found) throw new ApiError(404, "not_found", `${what} not found`);
+          if (subject.type === "batch") batchLog = found.ownerBreweryId;
           const action = batchLog ? "contribute" : "read";
-          await authorizeRow(tx, user, action, "batch", batch, "Batch");
+          await authorizeRow(tx, user, action, subject.type, found, what);
+        }
+        const shown = input.visibleToSubjectReaders ?? false;
+        if (shown) {
+          // A new note has no shares yet: only its owner counts.
+          if (!can(user, "share", { owner: ownerOf(owner), visibility: "private", shares: [] })) {
+            throw new ApiError(403, "forbidden", "Only the brewery's owners can show its notes");
+          }
         }
         const id = await newId(tx);
         const [row] = await tx
@@ -137,8 +240,8 @@ export function createNoteService(db: Db, opts: { baseUrl: string }) {
             ...owner,
             kind: input.kind,
             body: input.body,
-            recipeId: input.recipeId ?? null,
-            batchId: input.batchId ?? null,
+            ...(subject ? { [subject.key]: subject.id } : {}),
+            visibleToSubjectReaders: shown,
             ...scoreColumns(input.scores),
           })
           .returning();
@@ -162,8 +265,22 @@ export function createNoteService(db: Db, opts: { baseUrl: string }) {
         if (patch.scores && current.kind !== "tasting") {
           throw new ApiError(400, "validation_error", "Only tasting notes have scores");
         }
+        const shown = patch.visibleToSubjectReaders;
+        if (shown !== undefined && shown !== current.visibleToSubjectReaders) {
+          if (shown && !subjectIn(current)) {
+            throw new ApiError(
+              400,
+              "validation_error",
+              "Only a note about something can be shown to its readers",
+            );
+          }
+          if (!(await canOn(tx, viewer, "share", "note", current))) {
+            throw new ApiError(403, "forbidden", "You can't share this note");
+          }
+        }
         const set = {
           ...(patch.body === undefined ? {} : { body: patch.body }),
+          ...(shown === undefined ? {} : { visibleToSubjectReaders: shown }),
           ...scoreColumns(patch.scores),
         };
         if (Object.keys(set).length === 0) return view(current);

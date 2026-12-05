@@ -1694,10 +1694,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Notes you can read, newest first; filter by recipe or batch */
+        /** Notes you can read, newest first; filter by subject or owner */
         get: operations["listNotes"];
         put?: never;
-        /** Write a note on a recipe, a batch, or on its own; tasting notes can have scores */
+        /**
+         * Write a note about an object, about yourself, or about a brewery; tasting notes can have scores
+         * @description A note about a brewery's batch goes in that batch's log: writing it needs contribute on the batch, and everyone in the brewery can read it, whatever its visibility.
+         */
         post: operations["createNote"];
         delete?: never;
         options?: never;
@@ -1720,7 +1723,7 @@ export interface paths {
         delete: operations["deleteNote"];
         options?: never;
         head?: never;
-        /** Change a note's text or scores */
+        /** Change a note's text or scores, or whether its subject's readers see it */
         patch: operations["updateNote"];
         trace?: never;
     };
@@ -3373,6 +3376,15 @@ export interface components {
             recipeId: string | null;
             /** Format: uuid */
             batchId: string | null;
+            /** Format: uuid */
+            inventoryItemId: string | null;
+            /** Format: uuid */
+            equipmentItemId: string | null;
+            /** Format: uuid */
+            equipmentProfileId: string | null;
+            /** Format: uuid */
+            labelId: string | null;
+            visibleToSubjectReaders: boolean;
             /** @description Tasting notes only */
             scores: {
                 aroma: number | null;
@@ -3397,6 +3409,7 @@ export interface components {
             createdAt: string;
             updatedAt: string;
         };
+        /** @description A note about one object, or with no subject about its owner: you, or the brewery given in breweryId. A note about a brewery's batch goes in its batch log: it needs contribute on the batch, and the brewery can read it */
         NoteInput: {
             /**
              * @default general
@@ -3408,6 +3421,16 @@ export interface components {
             recipeId?: string;
             /** Format: uuid */
             batchId?: string;
+            /** Format: uuid */
+            inventoryItemId?: string;
+            /** Format: uuid */
+            equipmentItemId?: string;
+            /** Format: uuid */
+            equipmentProfileId?: string;
+            /** Format: uuid */
+            labelId?: string;
+            /** @description Also let whoever can read the note's subject read the note. Off unless asked for; needs a subject, and share on the note: a brewery's note needs one of its owners */
+            visibleToSubjectReaders?: boolean;
             scores?: components["schemas"]["TastingScores"];
             /**
              * Format: uuid
@@ -3430,6 +3453,8 @@ export interface components {
         NotePatch: {
             body?: string;
             scores?: components["schemas"]["TastingScores"];
+            /** @description Changing it needs share on the note, like its visibility */
+            visibleToSubjectReaders?: boolean;
         };
         EquipmentItemPage: {
             items: components["schemas"]["EquipmentItem"][];
@@ -5920,6 +5945,16 @@ export interface operations {
             query?: {
                 recipeId?: string;
                 batchId?: string;
+                inventoryItemId?: string;
+                equipmentItemId?: string;
+                equipmentProfileId?: string;
+                labelId?: string;
+                /** @description Only notes about no object: about their owner */
+                standalone?: "true" | "false";
+                /** @description Only notes you own */
+                mine?: "true" | "false";
+                /** @description Only this brewery's notes; you must belong to it */
+                breweryId?: string;
                 limit?: number;
                 offset?: number;
             };
@@ -5940,6 +5975,24 @@ export interface operations {
             };
             /** @description Error */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5982,6 +6035,15 @@ export interface operations {
             };
             /** @description Error */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

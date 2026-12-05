@@ -204,28 +204,60 @@ export const TastingScores = z
 
 const body = z.string().trim().min(1).max(20_000);
 
+const subjects = {
+  recipeId: z.uuid().optional(),
+  batchId: z.uuid().optional(),
+  inventoryItemId: z.uuid().optional(),
+  equipmentItemId: z.uuid().optional(),
+  equipmentProfileId: z.uuid().optional(),
+  labelId: z.uuid().optional(),
+};
+const NOTE_SUBJECTS = Object.keys(subjects) as (keyof typeof subjects)[];
+
+const subjectCount = (n: Partial<Record<keyof typeof subjects, string | undefined>>) =>
+  NOTE_SUBJECTS.filter((k) => n[k] !== undefined).length;
+
+const visibleToSubjectReaders = z.boolean().openapi({
+  description:
+    "Also let whoever can read the note's subject read the note. Off unless asked for; needs a subject, and share on the note: a brewery's note needs one of its owners",
+});
+
 export const NoteInput = z
   .strictObject({
     kind: z.enum(["general", "tasting"]).default("general"),
     body,
-    recipeId: z.uuid().optional(),
-    batchId: z.uuid().optional(),
+    ...subjects,
+    visibleToSubjectReaders: visibleToSubjectReaders.optional(),
     scores: TastingScores.optional(),
     breweryId: z.uuid().optional().openapi({
       description: "Create it as this brewery's. You must be one of its owners or brewers",
     }),
   })
-  .refine((n) => !(n.recipeId && n.batchId), {
-    message: "a note is about a recipe, a batch, or neither",
+  .refine((n) => subjectCount(n) <= 1, {
+    message:
+      "a note is about at most one recipe, batch, inventory item, equipment item, equipment profile or label; with none, it is about its owner",
+  })
+  .refine((n) => !n.visibleToSubjectReaders || subjectCount(n) === 1, {
+    message: "only a note about something can be shown to its readers",
+    path: ["visibleToSubjectReaders"],
   })
   .refine((n) => n.kind === "tasting" || n.scores === undefined, {
     message: "only tasting notes have scores",
     path: ["scores"],
   })
-  .openapi("NoteInput");
+  .openapi("NoteInput", {
+    description:
+      "A note about one object, or with no subject about its owner: you, or the brewery given in breweryId. A note about a brewery's batch goes in its batch log: it needs contribute on the batch, and the brewery can read it",
+  });
 
 export const NotePatch = z
-  .strictObject({ body: body.optional(), scores: TastingScores.optional() })
+  .strictObject({
+    body: body.optional(),
+    scores: TastingScores.optional(),
+    visibleToSubjectReaders: visibleToSubjectReaders.optional().openapi({
+      description: "Changing it needs share on the note, like its visibility",
+    }),
+  })
   .openapi("NotePatch", { description: "Scores merge into the existing ones; null clears one" });
 
 export const Note = z
@@ -236,6 +268,11 @@ export const Note = z
     body: z.string(),
     recipeId: z.uuid().nullable(),
     batchId: z.uuid().nullable(),
+    inventoryItemId: z.uuid().nullable(),
+    equipmentItemId: z.uuid().nullable(),
+    equipmentProfileId: z.uuid().nullable(),
+    labelId: z.uuid().nullable(),
+    visibleToSubjectReaders: z.boolean(),
     scores: z
       .object({
         aroma: num,

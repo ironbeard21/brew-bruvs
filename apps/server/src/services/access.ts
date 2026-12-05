@@ -72,6 +72,17 @@ export async function authorizeRow(
   if (err) throw err;
 }
 
+/** Whether `user` may do `action` with a loaded row, with its shares. */
+export async function canOn(
+  tx: Tx,
+  user: User | null,
+  action: Action,
+  type: ShareableType,
+  row: OwnedRow,
+) {
+  return can(user, action, await resourceOf(tx, type, row));
+}
+
 /** What `user` may do with a row they can read, for detail responses (`can`). */
 export async function allowedActions(
   tx: Tx,
@@ -160,6 +171,26 @@ export const OWNED = {
   label: { table: "labels", what: "Label" },
 } as const satisfies Record<ShareableType, { table: string; what: string }>;
 
+/** Any owned row's owner and visibility; null when it doesn't exist or can't be seen. */
+export async function loadOwned(tx: Tx, type: ShareableType, id: string): Promise<OwnedRow | null> {
+  const { rows } = await tx.execute<{
+    id: string;
+    owner_user_id: string | null;
+    owner_brewery_id: string | null;
+    visibility: Resource["visibility"];
+  }>(
+    sql`SELECT id, owner_user_id, owner_brewery_id, visibility FROM ${sql.identifier(OWNED[type].table)} WHERE id = ${id}`,
+  );
+  const found = rows[0];
+  if (!found) return null;
+  return {
+    id: found.id,
+    ownerUserId: found.owner_user_id,
+    ownerBreweryId: found.owner_brewery_id,
+    visibility: found.visibility,
+  };
+}
+
 /** Loads any owned row, checks `action` on it (throws 404 or 403), then locks it for update. */
 export async function ownedRow(
   tx: Tx,
@@ -169,22 +200,8 @@ export async function ownedRow(
   id: string,
 ) {
   const { table, what } = OWNED[type];
-  const { rows } = await tx.execute<{
-    id: string;
-    owner_user_id: string | null;
-    owner_brewery_id: string | null;
-    visibility: Resource["visibility"];
-  }>(
-    sql`SELECT id, owner_user_id, owner_brewery_id, visibility FROM ${sql.identifier(table)} WHERE id = ${id}`,
-  );
-  const found = rows[0];
-  if (!found) throw new ApiError(404, "not_found", `${what} not found`);
-  const row = {
-    id: found.id,
-    ownerUserId: found.owner_user_id,
-    ownerBreweryId: found.owner_brewery_id,
-    visibility: found.visibility,
-  };
+  const row = await loadOwned(tx, type, id);
+  if (!row) throw new ApiError(404, "not_found", `${what} not found`);
   await authorizeRow(tx, user, action, type, row, what);
   // Locked only after the check: under row-level security a locking read skips rows the user can
   // read but not change, which would turn a 403 into a 404.
