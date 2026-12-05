@@ -147,21 +147,21 @@ describe("ThemeProvider persistence and dynamic re-theming", () => {
     await waitFor(() => {
       expect(screen.getByTestId("active-theme-id").textContent).toBe("cabernet-cellar");
       expect(screen.getByTestId("active-theme-mode").textContent).toBe("dark");
+      expect(document.documentElement.style.colorScheme).toBe("dark");
+      expect(document.body.style.backgroundColor.toLowerCase()).toBe("#160e12");
     });
 
     const cardEl = screen.getByTestId("themed-sample-card") as HTMLElement;
     const darkClass = cardEl.className;
-    expect(document.documentElement.style.colorScheme).toBe("dark");
-    expect(document.body.style.backgroundColor.toLowerCase()).toBe("#160e12");
 
     fireEvent.click(screen.getByTestId("switch-rose"));
     await waitFor(() => {
       expect(screen.getByTestId("active-theme-id").textContent).toBe("provence-rose");
       expect(screen.getByTestId("active-theme-mode").textContent).toBe("light");
+      expect(cardEl.className).not.toBe(darkClass);
+      expect(document.documentElement.style.colorScheme).toBe("light");
+      expect(document.body.style.backgroundColor.toLowerCase()).toBe("#fdf6f7");
     });
-    expect(cardEl.className).not.toBe(darkClass);
-    expect(document.documentElement.style.colorScheme).toBe("light");
-    expect(document.body.style.backgroundColor.toLowerCase()).toBe("#fdf6f7");
     expect(await storage.getItem("brewbruvs.theme")).toBe("provence-rose");
   });
 
