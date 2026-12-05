@@ -16,6 +16,8 @@ const schema = z
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
     // Folder holding the static web build of the app. Unset: the server only serves the API.
     WEB_DIR: z.string().min(1).optional(),
+    // Folder for uploaded images (label artwork). Back it up with the database.
+    UPLOAD_DIR: z.string().min(1).default("./data/uploads"),
     DATABASE_URL: z.string().min(1),
     // Compose passes an empty value when POSTGRES_APP_PASSWORD is unset.
     APP_DATABASE_URL: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
@@ -47,6 +49,8 @@ export interface Config {
   logLevel: "debug" | "info" | "warn" | "error";
   /** Absolute path, resolved from the working directory. */
   webDir: string | undefined;
+  /** Absolute path of the uploaded-images folder. */
+  uploadDir: string;
   databaseUrl: string;
   /** The server's own login, without BYPASSRLS. Unset: connect with DATABASE_URL, then SET ROLE. */
   appDatabaseUrl: string | undefined;
@@ -70,6 +74,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     port: e.PORT,
     logLevel: e.LOG_LEVEL,
     webDir: e.WEB_DIR ? resolve(e.WEB_DIR) : undefined,
+    uploadDir: resolve(e.UPLOAD_DIR),
     databaseUrl: e.DATABASE_URL,
     appDatabaseUrl: e.APP_DATABASE_URL,
     baseUrl: e.BASE_URL,
