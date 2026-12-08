@@ -11,6 +11,7 @@ import { ApiError, ErrorSchema, errorBody } from "./errors.ts";
 import type { Logger } from "./logger.ts";
 import { registerAdminRoutes } from "./routes/admin.ts";
 import { type AuthRouteDeps, registerAuthRoutes } from "./routes/auth.ts";
+import { registerBackupRoutes } from "./routes/backups.ts";
 import { registerBatchRoutes } from "./routes/batches.ts";
 import { registerBreweryRoutes } from "./routes/breweries.ts";
 import { registerBrewfatherRoutes } from "./routes/brewfather.ts";
@@ -24,6 +25,7 @@ import { registerRecipeRoutes } from "./routes/recipes.ts";
 import { registerSharingRoutes } from "./routes/sharing.ts";
 import { registerWebhookRoutes } from "./routes/webhooks.ts";
 import type { ActivityService } from "./services/activity.ts";
+import type { BackupService } from "./services/backups.ts";
 import type { BatchService } from "./services/batches.ts";
 import type { BreweryService } from "./services/breweries.ts";
 import type { BrewfatherService } from "./services/brewfather.ts";
@@ -70,6 +72,7 @@ export interface AppDeps {
   webhooks: WebhookService;
   sharing: SharingService;
   activity: ActivityService;
+  backups: BackupService;
 }
 
 export function createApp(deps: AppDeps) {
@@ -137,6 +140,7 @@ export function createApp(deps: AppDeps) {
   registerDeviceRoutes(app, deps.devices, auth.trustProxy);
   registerWebhookRoutes(app, deps.webhooks);
   registerSharingRoutes(app, { sharing, activity });
+  registerBackupRoutes(app, deps.backups);
   app.doc31(OPENAPI_PATH, OPENAPI_INFO);
 
   if (webDir) {

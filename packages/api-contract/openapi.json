@@ -4296,6 +4296,255 @@
           }
         },
         "required": ["id", "verb", "at", "actor", "object", "batch", "status", "name"]
+      },
+      "BackupStatus": {
+        "type": "object",
+        "properties": {
+          "keySetVersion": {
+            "type": "integer",
+            "description": "How many keys the user has had; 0 before set-up"
+          },
+          "currentKey": {
+            "type": ["object", "null"],
+            "properties": {
+              "keyId": {
+                "type": "string"
+              },
+              "publicKey": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "passphraseBundleStored": {
+                "type": "boolean"
+              }
+            },
+            "required": ["keyId", "publicKey", "createdAt", "passphraseBundleStored"]
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "keyId": {
+                  "type": "string"
+                },
+                "publicKey": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "retiredAt": {
+                  "type": ["string", "null"],
+                  "format": "date-time"
+                }
+              },
+              "required": ["keyId", "publicKey", "createdAt", "retiredAt"]
+            }
+          },
+          "acknowledgement": {
+            "type": ["object", "null"],
+            "properties": {
+              "textVersion": {
+                "type": "integer"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": ["textVersion", "at"],
+            "description": "The latest recovery acknowledgement"
+          },
+          "acknowledgementTextVersion": {
+            "type": "integer",
+            "description": "The wording version this server asks the user to acknowledge"
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "True once there is a key and the current wording was acknowledged after it was made; backups are refused until then"
+          },
+          "formatVersion": {
+            "type": "integer",
+            "description": "The archive format version this server writes"
+          }
+        },
+        "required": [
+          "keySetVersion",
+          "currentKey",
+          "keys",
+          "acknowledgement",
+          "acknowledgementTextVersion",
+          "ready",
+          "formatVersion"
+        ]
+      },
+      "BackupKeyInput": {
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "type": "string",
+            "pattern": "^age1[02-9ac-hj-np-z]{58}$",
+            "description": "The age X25519 recipient the server encrypts archives to"
+          },
+          "keyId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "description": "The app's id for this key, written into each archive's manifest"
+          },
+          "keySetVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The key set's version with this key added: 1 at set-up, then one more per rotation. Refused if it isn't the next one"
+          },
+          "passphraseBundle": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 65536,
+            "description": "Omit or null to decline keeping it on the server",
+            "example": "-----BEGIN AGE ENCRYPTED FILE-----\n…\n-----END AGE ENCRYPTED FILE-----\n"
+          }
+        },
+        "required": ["publicKey", "keyId", "keySetVersion"],
+        "additionalProperties": false
+      },
+      "StoredPassphraseBundle": {
+        "type": "object",
+        "properties": {
+          "keyId": {
+            "type": "string"
+          },
+          "passphraseBundle": {
+            "type": "string"
+          }
+        },
+        "required": ["keyId", "passphraseBundle"]
+      },
+      "PassphraseBundleInput": {
+        "type": "object",
+        "properties": {
+          "passphraseBundle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536,
+            "description": "The whole key set as an age identity file, encrypted with the user's passphrase (age scrypt, work factor 19 or more), ASCII-armored",
+            "example": "-----BEGIN AGE ENCRYPTED FILE-----\n…\n-----END AGE ENCRYPTED FILE-----\n"
+          }
+        },
+        "required": ["passphraseBundle"],
+        "additionalProperties": false
+      },
+      "BackupAcknowledgement": {
+        "type": "object",
+        "properties": {
+          "textVersion": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["textVersion", "at"]
+      },
+      "BackupAcknowledgementInput": {
+        "type": "object",
+        "properties": {
+          "textVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The wording version the user ticked; must be the server's current one"
+          },
+          "keySetVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The key set version whose recovery material the user saved; refused if another device has rotated since"
+          }
+        },
+        "required": ["textVersion", "keySetVersion"],
+        "additionalProperties": false
+      },
+      "BackupRunPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupRun"
+            }
+          },
+          "nextOffset": {
+            "type": ["integer", "null"]
+          }
+        },
+        "required": ["items", "nextOffset"]
+      },
+      "BackupRun": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "type": "string",
+            "enum": ["device", "icloud_drive", "google_drive", "dropbox", "onedrive"]
+          },
+          "state": {
+            "type": "string",
+            "enum": ["running", "succeeded", "failed"]
+          },
+          "sizeBytes": {
+            "type": ["integer", "null"]
+          },
+          "error": {
+            "type": ["string", "null"]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        },
+        "required": ["id", "target", "state", "sizeBytes", "error", "startedAt", "finishedAt"]
+      },
+      "BackupRestoreResult": {
+        "type": "object",
+        "properties": {
+          "formatVersion": {
+            "type": "integer"
+          },
+          "restored": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Objects restored, by type (as in the manifest's counts)"
+          },
+          "skipped": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Objects left out because what they belong to isn't in the archive"
+          },
+          "breweries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "New breweries made for the archive's, with you as Owner"
+          }
+        },
+        "required": ["formatVersion", "restored", "skipped", "breweries"]
       }
     },
     "parameters": {}
@@ -13842,6 +14091,781 @@
             }
           },
           "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups": {
+      "get": {
+        "tags": ["backups"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "getBackupStatus",
+        "summary": "Your backup keys, acknowledgement and whether backups can run",
+        "responses": {
+          "200": {
+            "description": "Backup status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/keys": {
+      "post": {
+        "tags": ["backups"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "addBackupKey",
+        "summary": "Set up backups, or rotate: adds a key and retires the current one",
+        "description": "The app makes the age identity on the device and sends only its public key. Earlier keys stay in the key set. After this, the acknowledgement is needed again.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupKeyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Key added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/passphrase-bundle": {
+      "get": {
+        "tags": ["backups"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "getPassphraseBundle",
+        "summary": "The passphrase bundle the server keeps for you, to restore on a new device",
+        "responses": {
+          "200": {
+            "description": "Passphrase bundle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredPassphraseBundle"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["backups"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "setPassphraseBundle",
+        "summary": "Keep (or replace, after a new passphrase) the passphrase bundle on the server",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassphraseBundleInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored"
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["backups"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "deletePassphraseBundle",
+        "summary": "Stop keeping the passphrase bundle on the server",
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/acknowledgements": {
+      "post": {
+        "tags": ["backups"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "acknowledgeBackupRecovery",
+        "summary": "Record that you ticked ADR-0012's recovery acknowledgement",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupAcknowledgementInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupAcknowledgement"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/archive": {
+      "post": {
+        "tags": ["backups"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "createBackupArchive",
+        "summary": "Back up now: download your archive, encrypted to your current key",
+        "description": "A zip of your data (format in ADR-0012) encrypted with age; only your recovery file or passphrase bundle opens it. Refused (422) if the archive would be larger than a restore accepts; the run records why.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["device", "icloud_drive"],
+              "default": "device",
+              "description": "Where the app will save it, for the run history"
+            },
+            "required": false,
+            "description": "Where the app will save it, for the run history",
+            "name": "target",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "brew-bruvs-backup-<date>-<run id>.zip.age",
+            "headers": {
+              "X-Backup-Run-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The run this backup recorded"
+                },
+                "required": true,
+                "description": "The run this backup recorded"
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/runs": {
+      "get": {
+        "tags": ["backups"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "listBackupRuns",
+        "summary": "Your backup history, newest first",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": ["integer", "null"],
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Backup runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRunPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/runs/{id}": {
+      "get": {
+        "tags": ["backups"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "getBackupRun",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Backup run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/restore": {
+      "post": {
+        "tags": ["backups"],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "operationId": "restoreBackup",
+        "summary": "Restore a decrypted backup into your account",
+        "description": "Send the zip, already decrypted on your device (the server can't decrypt it). Everything comes back as new private objects with new ids; nothing you have is changed. Breweries in it come back as new breweries with you as Owner. Every earlier format version is accepted.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/zip": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRestoreResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
             "description": "Error",
             "content": {
               "application/json": {

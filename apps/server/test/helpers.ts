@@ -9,6 +9,7 @@ import type { Oidc } from "../src/auth/oidc.ts";
 import { createLogger } from "../src/logger.ts";
 import { createActivityService } from "../src/services/activity.ts";
 import { createAuthService } from "../src/services/auth.ts";
+import { createBackupService, type UploadFiles } from "../src/services/backups.ts";
 import { createBatchService } from "../src/services/batches.ts";
 import { createBreweryService } from "../src/services/breweries.ts";
 import { createBrewfatherService } from "../src/services/brewfather.ts";
@@ -34,6 +35,7 @@ interface TestAppOptions {
   readRecipeUrl?: Parameters<typeof createRecipeFileService>[1];
   fetchBrewfather?: Parameters<typeof createBrewfatherService>[1];
   webhookSender?: Parameters<typeof createWebhookService>[1];
+  uploadFiles?: UploadFiles;
 }
 
 function deps(db: ReturnType<typeof createDb>["db"], opts: TestAppOptions = {}): AppDeps {
@@ -56,6 +58,11 @@ function deps(db: ReturnType<typeof createDb>["db"], opts: TestAppOptions = {}):
     webhooks: createWebhookService(db, opts.webhookSender),
     sharing: createSharingService(db),
     activity: createActivityService(db),
+    backups: createBackupService(db, {
+      baseUrl,
+      serverVersion: "test",
+      files: opts.uploadFiles ?? memoryUploadFiles(),
+    }),
     auth: {
       auth: createAuthService(db, { baseUrl, signupMode }),
       oidc: opts.oidc,
@@ -63,6 +70,30 @@ function deps(db: ReturnType<typeof createDb>["db"], opts: TestAppOptions = {}):
       signupMode,
       // Tests send X-Forwarded-For to act as different clients.
       trustProxy: true,
+    },
+  };
+}
+
+/** Image bytes kept in memory, by storage key. */
+export function memoryUploadFiles(store = new Map<string, Uint8Array>()): UploadFiles & {
+  store: Map<string, Uint8Array>;
+} {
+  let next = 0;
+  return {
+    store,
+    async read(key) {
+      const bytes = store.get(key);
+      if (!bytes) throw new Error(`No upload ${key}`);
+      return bytes;
+    },
+    async write(bytes) {
+      next += 1;
+      const key = `restored-${next}-${Math.random().toString(36).slice(2)}`;
+      store.set(key, bytes);
+      return key;
+    },
+    async remove(key) {
+      store.delete(key);
     },
   };
 }
