@@ -199,24 +199,44 @@ const routes = {
     method: "get",
     path: "/api/notes",
     operationId: "listNotes",
-    summary: "Notes you can read, newest first; filter by recipe or batch",
+    summary: "Notes you can read, newest first; filter by subject or owner",
     request: {
       query: z.strictObject({
         recipeId: z.uuid().optional(),
         batchId: z.uuid().optional(),
+        inventoryItemId: z.uuid().optional(),
+        equipmentItemId: z.uuid().optional(),
+        equipmentProfileId: z.uuid().optional(),
+        labelId: z.uuid().optional(),
+        standalone: z
+          .enum(["true", "false"])
+          .default("false")
+          .transform((v) => v === "true")
+          .openapi({ description: "Only notes about no object: about their owner" }),
+        mine: z
+          .enum(["true", "false"])
+          .default("false")
+          .transform((v) => v === "true")
+          .openapi({ description: "Only notes you own" }),
+        breweryId: z.uuid().optional().openapi({
+          description: "Only this brewery's notes; you must belong to it",
+        }),
         ...paging,
       }),
     },
-    responses: { 200: json(NotePage, "Notes"), ...errorResponses(400) },
+    responses: { 200: json(NotePage, "Notes"), ...errorResponses(400, 401, 404) },
   }),
   addNote: createRoute({
     ...note,
     method: "post",
     path: "/api/notes",
     operationId: "createNote",
-    summary: "Write a note on a recipe, a batch, or on its own; tasting notes can have scores",
+    summary:
+      "Write a note about an object, about yourself, or about a brewery; tasting notes can have scores",
+    description:
+      "A note about a brewery's batch goes in that batch's log: writing it needs contribute on the batch, and everyone in the brewery can read it, whatever its visibility.",
     request: body(NoteInput),
-    responses: { 201: json(Note, "Created"), ...errorResponses(400, 401, 404) },
+    responses: { 201: json(Note, "Created"), ...errorResponses(400, 401, 403, 404) },
   }),
   getNote: createRoute({
     ...note,
@@ -232,7 +252,7 @@ const routes = {
     method: "patch",
     path: "/api/notes/{id}",
     operationId: "updateNote",
-    summary: "Change a note's text or scores",
+    summary: "Change a note's text or scores, or whether its subject's readers see it",
     request: { params: id, ...body(NotePatch) },
     responses: { 200: json(Note, "Updated"), ...errorResponses(400, 401, 403, 404) },
   }),
