@@ -381,6 +381,105 @@ beer = {
 }
 write("beer-secondary", beer)
 
+# ---------------------------------------------------------------- mead / wine / cider secondary
+RHO_W = 0.998203  # water at 20 °C, kg/L (CRC Handbook)
+AH697 = "USDA ERS Agricultural Handbook 697 (1992, public domain)"
+HONEY_SG = 11.84 * LB / GAL / RHO_W  # AH-697 Table 6: honey 11.84 lb/gal
+JUICE_BRIX = {"apple-juice": 13, "apple-juice-concentrate": 45, "grape-juice": 16, "grape-juice-concentrate": 50}  # AH-697 Table 40
+PEARSON = "Pearson square on gravity points (Menke & Lawlor, 'Blending', Colorado State University enology, 2012)"
+def sorb_g(abv, v): return (150 - 25 * (abv - 10)) * v / 1000 / SORBIC_FRAC
+def bsweet(v, c, t, s, abv=None, so2=None):
+    # Solve (v*(c-1) + x*(s-1)) / (v + x) = t - 1 for x.
+    x = v * ((t - 1) - (c - 1)) / ((s - 1) - (t - 1)); fv = v + x
+    out = {"sweetenerL": x, "sweetenerKg": x * s * RHO_W, "finalVolumeL": fv}
+    if abv is not None: out["abvPct"] = abv * v / fv; out["sorbateGrams"] = sorb_g(out["abvPct"], fv)
+    if so2 is not None: out["metabisulfiteGrams"] = so2 * fv / 576
+    return out
+# Fruit water: USDA FoodData Central SR Legacy nutrient 255 (g/100 g), public domain.
+USDA_FRUIT = {"raspberry": (167755, 4.42, 85.75), "cherry-sour": (173954, 8.49, 86.13), "cherry-sweet": (171719, 12.82, 82.25),
+              "blackberry": (173946, 4.88, 88.15), "passion-fruit": (169108, 11.2, 72.93), "strawberry": (167762, 4.89, 90.95),
+              "mango": (169910, 13.66, 83.46)}
+def fruit_mw(v, c, kg, s, w, abv=None):
+    jsg = sg_from_plato(100 * s / (s + w)); jl = kg * (s + w) / (jsg * RHO_W); fv = v + jl
+    pts = jl * (jsg - 1) / fv
+    out = {"sugarKg": kg * s, "juiceL": jl, "finalVolumeL": fv, "sgAfter": (v * c + jl * jsg) / fv, "abvIncrease": pts * 131.25}
+    if abv is not None: out["abvPct"] = abv * v / fv
+    return out
+def og_for(abv, fg, formula):
+    # Bisection on the forward formula, independent of the closed-form inverse in TypeScript.
+    f = abv_alt if formula == "alternate" else abv_std; lo, hi = fg, 1.2
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        if f(mid, fg) < abv: lo = mid
+        else: hi = mid
+    return (lo + hi) / 2
+def step(v, og, fg, abv, s, n, formula="alternate"):
+    req = og_for(abv, fg, formula); o = bsweet(v, og, req, s)
+    return {"requiredOg": req, "sweetenerL": o["sweetenerL"], "sweetenerKg": o["sweetenerKg"], "finalVolumeL": o["finalVolumeL"],
+            "perFeedL": o["sweetenerL"] / n, "perFeedKg": o["sweetenerKg"] / n}
+AWRI = "AWRI, 'Conducting a bentonite fining trial': typical rates trialled 0.1-1.0 g/L"
+SCOTT_CHITOSAN = "Scott Laboratories 2024 Winemaking Handbook p.122: Qi'Up XC chitosan 3-10 g/hL"
+SCOTT_SILICA = "Scott Laboratories 2024 Winemaking Handbook p.124: Gelocolle silica sol 20-100 mL/hL"
+SCOTT_HOT = "Scott Laboratories, Hot Mix Sparkolloid NF TDS: up to 4 lb/1,000 US gal (4 x 453.59237 g / 3785.411784 L)"
+SCOTT_COLD = "Scott Laboratories, 'Underripe Fruit: White & Rose' settling table: Cold Mix Sparkolloid 12-24 g/hL (juice)"
+FINING = {"bentonite": ("g", 0.1, 1.0, AWRI), "chitosan": ("g", 0.03, 0.1, SCOTT_CHITOSAN), "kieselsol": ("mL", 0.2, 1.0, SCOTT_SILICA),
+          "sparkolloid-hot-mix": ("g", 0, 4 * 453.59237 / 3785.411784, SCOTT_HOT), "sparkolloid-cold-mix-juice": ("g", 0.12, 0.24, SCOTT_COLD)}
+MONTH = 365.25 / 12
+PETRO = "Petrozziello et al. 2021, IntechOpen doi:10.5772/intechopen.93529 (CC BY 3.0)"
+OAK_PY = {"powder": (0.5, 2, 15, 4 * MONTH, "powder 0.5-2 g/L, 15 days to 4 months"),
+          "chips-white-wine": (0.5, 4, 28, 42, "chips 0.5-4 g/L whites, 4-6 weeks short contact"),
+          "chips-red-wine": (1, 6, 28, 42, "chips 1-6 g/L reds, 4-6 weeks short contact"),
+          "cubes": (2, 4, MONTH, 6 * MONTH, "cubes 2-4 g/L, 1-6 months"),
+          "staves": (1, 5, 6 * MONTH, 12 * MONTH, "small staves 1-5 g/L, 6-12 months")}
+mws = {
+    "backsweetenToGravity": [case([{"volumeL": 20, "currentSg": 1.000, "targetSg": 1.020, "sweetenerSg": 1.060}],
+                                  {"sweetenerL": 10, "sweetenerKg": 10 * 1.060 * RHO_W, "finalVolumeL": 30}, 1e-9,
+                                  PEARSON + ": 20 L x 20 points / (60 - 20) points = 10 L")] +
+                            [case([{"volumeL": v, "currentSg": c, "targetSg": t, "sweetenerSg": s}], bsweet(v, c, t, s), 1e-9, src)
+                             for v, c, t, s, src in ((19, 0.996, 1.012, HONEY_SG, PEARSON + "; honey " + AH697 + " Table 6, 11.84 lb/gal"),
+                                                     (23, 1.000, 1.015, sg_from_plato(45), PEARSON + "; apple concentrate 45 °Brix, " + AH697 + " Table 40"),
+                                                     (19, 0.998, 1.010, sg_from_plato(13), PEARSON + "; apple juice 13 °Brix, " + AH697 + " Table 40"),
+                                                     (0.1, 0.990, 1.005, sg_from_plato(50), PEARSON + "; grape concentrate 50 °Brix, " + AH697 + " Table 40"),
+                                                     (1000, 1.002, 1.002, HONEY_SG, PEARSON + ": already at target, nothing to add"))] +
+                            [case([{"volumeL": 19, "currentSg": 0.996, "targetSg": 1.010, "sweetenerSg": HONEY_SG, "abvPct": 12, "freeSo2Ppm": 50}],
+                                  bsweet(19, 0.996, 1.010, HONEY_SG, 12, 50), 1e-9,
+                                  PEARSON + "; sorbate at the diluted ABV from the home-winemaking sorbic acid table; 57.6% SO2 metabisulfite")],
+    "fruitAdditionMeadWine": [case([{"volumeL": 9, "currentSg": 1.000, "fruitKg": 1, "sugarFraction": 0.1, "waterFraction": 0.9}],
+                                   fruit_mw(9, 1.000, 1, 0.1, 0.9), 1e-9,
+                                   "worked example: 1 kg of 10 °Brix juice-equivalent fruit into 9 L of dry mead, blended by gravity points")] +
+                             [case([{"volumeL": v, "currentSg": c, "fruitKg": kg, "sugarFraction": USDA_FRUIT[f][1] / 100, "waterFraction": USDA_FRUIT[f][2] / 100}],
+                                   fruit_mw(v, c, kg, USDA_FRUIT[f][1] / 100, USDA_FRUIT[f][2] / 100), 1e-9,
+                                   f"USDA FoodData Central SR Legacy {USDA_FRUIT[f][0]} ({f}): sugars {USDA_FRUIT[f][1]}, water {USDA_FRUIT[f][2]} g/100 g")
+                              for f, v, c, kg in (("raspberry", 19, 1.000, 4), ("cherry-sour", 19, 0.998, 6), ("blackberry", 23, 1.010, 8),
+                                                  ("passion-fruit", 0.1, 1.000, 0.02), ("strawberry", 100, 0.996, 30))] +
+                             [case([{"volumeL": 19, "currentSg": 1.005, "fruitKg": 5, "sugarFraction": 0.1366, "waterFraction": 0.8346, "abvPct": 13}],
+                                   fruit_mw(19, 1.005, 5, 0.1366, 0.8346, 13), 1e-9,
+                                   "USDA FoodData Central SR Legacy 169910 (mango); current ABV diluted to the final volume")],
+    "stepFeed": [case([{"volumeL": 19, "og": 1.100, "finalSg": 1.000, "targetAbvPct": 15, "sweetenerSg": 1.400, "feeds": 2, "formula": "standard"}],
+                      step(19, 1.100, 1.000, 15, 1.400, 2, "standard"), 1e-9,
+                      "worked example: required OG = 1.000 + 15 / 131.25 = 1.114286 (abvStandard inverted); " + PEARSON)] +
+                 [case([{"volumeL": v, "og": og, "finalSg": fg, "targetAbvPct": a, "sweetenerSg": s, "feeds": n, "formula": fm}],
+                       step(v, og, fg, a, s, n, fm), 1e-9, "inverse of abvAlternate/abvStandard by bisection; " + PEARSON)
+                  for v, og, fg, a, s, n, fm in ((19, 1.100, 0.996, 16, HONEY_SG, 3, "alternate"), (23, 1.090, 1.010, 14, HONEY_SG, 4, "alternate"),
+                                                 (5, 1.080, 1.000, 12.5, sg_from_plato(50), 1, "alternate"), (100, 1.060, 0.995, 9, HONEY_SG, 20, "standard"),
+                                                 (0.1, 1.000, 1.000, 18, HONEY_SG, 5, "alternate"))] +
+                 [case([{"volumeL": 19, "og": 1.110, "finalSg": 1.000, "targetAbvPct": 17, "sweetenerSg": HONEY_SG, "feeds": 3}],
+                       step(19, 1.110, 1.000, 17, HONEY_SG, 3, "alternate"), 1e-9, "formula defaults to alternate; honey " + AH697 + " Table 6")],
+    "finingDose": [case([a, v], {"minAmount": lo * v, "maxAmount": hi * v, "unit": u}, 1e-9, src)
+                   for a, (u, lo, hi, src) in FINING.items() for v in (19, 0.1, 1000)] +
+                  [case(["bentonite", 23], {"minAmount": 2.3, "maxAmount": 23, "unit": "g"}, 1e-9, AWRI + ": 23 L x 0.1-1.0 g/L"),
+                   case(["kieselsol", 100], {"minAmount": 20, "maxAmount": 100, "unit": "mL"}, 1e-9, SCOTT_SILICA + ": 1 hL")],
+    "oakDose": [case([form, v], {"minGrams": lo * v, "maxGrams": hi * v, "minDays": d0, "maxDays": d1}, 1e-9, f"{PETRO}: {txt}")
+                for form, (lo, hi, d0, d1, txt) in OAK_PY.items() for v in (19, 225)] +
+               [case(["chips-red-wine", 0.1], {"minGrams": 0.1, "maxGrams": 0.6, "minDays": 28, "maxDays": 42}, 1e-9, f"{PETRO}: chips 1-6 g/L reds")],
+    "oakPieces": [case([{"labelPieces": p, "labelVolumeL": lv, "volumeL": v}], p * v / lv, 1e-9, src)
+                  for p, lv, v, src in ((1, 5 * 3.785411784, 6 * 3.785411784, "maker's count direction scaled by volume: 1 spiral per 5 US gal, 6 US gal batch = 1.2"),
+                                        (2, 23, 11.5, "maker's count direction scaled by volume: 2 sticks per 23 L, half batch = 1"),
+                                        (1, 3.785411784, 225, "maker's count direction scaled by volume: 1 piece per US gal into a 225 L barrel"),
+                                        (0, 19, 19, "no pieces on the label gives none"))],
+}
+write("mead-wine-secondary", mws)
+
 # ---------------------------------------------------------------- recipe stats
 def og_est(vol, eff, ferms):
     pts = 0.0
