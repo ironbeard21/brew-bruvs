@@ -1073,6 +1073,9 @@ export const aiProviders = pgTable(
     inputMicrosPerMillionTokens: bigint("input_micros_per_million_tokens", { mode: "number" }),
     outputMicrosPerMillionTokens: bigint("output_micros_per_million_tokens", { mode: "number" }),
     searchMicros: bigint("search_micros", { mode: "number" }),
+    // Goes up when the provider changes in a way users must agree to again (its kind, URL or
+    // locality, or web search turned on). A consent for an older revision is out of date.
+    consentRevision: integer("consent_revision").notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1149,4 +1152,16 @@ export const aiRequests = pgTable(
     index().on(t.at),
     index().on(t.providerId),
   ],
+);
+
+// The spending cap's ledger, one row per month: every cloud reservation and settlement locks the
+// month's row, so the cap holds under concurrent requests. The owning role only (no policies).
+export const aiBudgetMonths = pgTable(
+  "ai_budget_months",
+  {
+    month: date("month").primaryKey(),
+    // Reserved costs of requests in flight plus actual costs of settled ones.
+    committedMicros: bigint("committed_micros", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [check("ai_budget_months_committed_nonneg", sql`${t.committedMicros} >= 0`)],
 );
