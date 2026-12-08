@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Visibility and share routes for batches, notes, inventory, equipment and equipment profiles
+// Visibility and share routes for batches, notes, inventory, equipment, equipment profiles and labels
 // (recipes have their own), and a brewery's activity feed.
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
@@ -50,6 +50,7 @@ const TYPES: Record<SharedType, [string, string, string]> = {
   inventory_item: ["inventory", "InventoryItem", "inventory"],
   equipment_item: ["equipment", "EquipmentItem", "equipment"],
   equipment_profile: ["equipment-profiles", "EquipmentProfile", "equipment profiles"],
+  label: ["labels", "Label", "labels"],
 };
 
 const viewer = (c: Context<AppEnv>) => c.get("session")?.user ?? null;

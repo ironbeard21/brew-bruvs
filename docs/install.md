@@ -36,8 +36,8 @@ the published Compose port. Enable `TRUST_PROXY` only when that proxy controls t
 
 ## Back up
 
-Save the database archive and a separate protected copy of `.env`. The archive contains account
-and brewing data. Restrict file permissions and keep a copy off the Docker host. PostgreSQL can
+Save the database archive, an archive of the uploaded images (the `uploads` volume) and a separate
+protected copy of `.env`. The archives contain account and brewing data and label artwork. Restrict file permissions and keep a copy off the Docker host. PostgreSQL can
 take a consistent logical backup while the app is running.
 
 ```sh
@@ -45,10 +45,15 @@ umask 077
 backup="brew-bruvs-$(date +%F-%H%M%S).dump"
 docker compose --env-file .env -f docker/compose.yml exec -T postgres \
   pg_dump -U brew -d brew --format=custom > "$backup" &&
-docker compose --env-file .env -f docker/compose.yml exec -T postgres pg_restore --list < "$backup"
+docker compose --env-file .env -f docker/compose.yml exec -T postgres pg_restore --list < "$backup" &&
+docker compose --env-file .env -f docker/compose.yml exec -T app \
+  tar -C /srv/brew-bruvs/uploads -cf - . > "${backup%.dump}-uploads.tar" &&
+tar -tf "${backup%.dump}-uploads.tar" > /dev/null
 ```
 
-Keep the archive only after both commands succeed. Record the app and PostgreSQL versions with the
+Take the images after the database, as above: an image uploaded in between is then only an unused
+file, while the other order could leave a label pointing at an image the archive lacks. Keep the
+archives only after every command succeeds. Record the app and PostgreSQL versions with the
 backup. Rehearse a restore before relying on a backup for an upgrade.
 
 ## Restore to a fresh database
@@ -63,19 +68,21 @@ docker compose -p brew-bruvs-restored --env-file .env -f docker/compose.yml up -
 docker compose -p brew-bruvs-restored --env-file .env -f docker/compose.yml exec -T postgres \
   pg_restore -U brew -d brew --exit-on-error --single-transaction --no-owner --no-privileges \
   < "$backup"
+docker compose -p brew-bruvs-restored --env-file .env -f docker/compose.yml run --rm --no-deps -T \
+  app tar -C /srv/brew-bruvs/uploads -xf - < "${backup%.dump}-uploads.tar"
 docker compose -p brew-bruvs-restored --env-file .env -f docker/compose.yml up -d --no-build --wait
 ```
 
-The project name `brew-bruvs-restored` must be unused so Compose creates a fresh volume. After
-restoring, sign in and check recipes, batches and readings. Use `-p brew-bruvs-restored` in
+The project name `brew-bruvs-restored` must be unused so Compose creates fresh volumes. After
+restoring, sign in and check recipes, batches, readings and label images. Use `-p brew-bruvs-restored` in
 subsequent commands if you keep this instance. Do not use `down --volumes` on any project whose data
 you intend to keep.
 
 ## Upgrade
 
 1. Read the target release notes and record the current image and Compose configuration.
-2. Stop app writes and take a database backup using the commands above.
-3. Use the target release's Compose file, keep the existing project name and PostgreSQL volume,
+2. Stop app writes and take a database and images backup using the commands above.
+3. Use the target release's Compose file, keep the existing project name, PostgreSQL volume and uploads volume,
    and set `BREW_BRUVS_IMAGE` to the target full version.
 4. Pull and replace the app.
 

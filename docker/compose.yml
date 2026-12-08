@@ -26,6 +26,9 @@ services:
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+    volumes:
+      # Uploaded images (label artwork). Back it up with the database: see docs/install.md.
+      - uploads:/srv/brew-bruvs/uploads
     ports:
       - "${PORT:-8080}:8080"
 
@@ -46,3 +49,4 @@ services:
 
 volumes:
   postgres:
+  uploads:
