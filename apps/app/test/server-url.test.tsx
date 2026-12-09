@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { afterEach, describe, expect, it } from "vitest";
 import { getApiClient } from "../src/api/client";
@@ -190,23 +190,23 @@ describe("ServerProvider", () => {
     await waitFor(() => expect(screen.getByTestId("hydrated").textContent).toBe("true"));
     expect(screen.getByTestId("active").textContent).toBe("none");
 
-    fireEvent.click(screen.getByTestId("select-a"));
-    await waitFor(() =>
-      expect(screen.getByTestId("active").textContent).toBe("http://localhost:3000"),
-    );
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("select-a"));
+    });
+    expect(screen.getByTestId("active").textContent).toBe("http://localhost:3000");
 
-    fireEvent.click(screen.getByTestId("select-b"));
-    await waitFor(() =>
-      expect(screen.getByTestId("active").textContent).toBe("https://brew.example.com"),
-    );
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("select-b"));
+    });
+    expect(screen.getByTestId("active").textContent).toBe("https://brew.example.com");
     expect(screen.getByTestId("saved").textContent).toBe(
       "https://brew.example.com,http://localhost:3000",
     );
 
-    fireEvent.click(screen.getByTestId("remove-a"));
-    await waitFor(() =>
-      expect(screen.getByTestId("saved").textContent).toBe("https://brew.example.com"),
-    );
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("remove-a"));
+    });
+    expect(screen.getByTestId("saved").textContent).toBe("https://brew.example.com");
 
     fireEvent.click(screen.getByTestId("disconnect"));
     await waitFor(() => expect(screen.getByTestId("active").textContent).toBe("none"));
